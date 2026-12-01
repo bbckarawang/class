@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BBC - Build Better Communication | Interactive Level Explorer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bbc-red: #EE1C25;
+            --bbc-red-dark: #c4121a;
+            --bbc-red-light: #ffebec;
+            --bbc-gold: #FFB800;
+            --bbc-green: #10B981;
+            --bbc-dark: #1E293B;
+            --bbc-bg: #F8FAFC;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bbc-bg);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(238, 28, 37, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(255, 184, 0, 0.08) 0%, transparent 40%);
+            color: var(--bbc-dark);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Floating Animated Shapes Background */
+        .bg-shapes {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .shape {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.12;
+            animation: floatShape 15s infinite ease-in-out alternate;
+        }
+        .shape-1 { width: 300px; height: 300px; background: var(--bbc-red); top: -80px; left: -80px; }
+        .shape-2 { width: 200px; height: 200px; background: var(--bbc-gold); bottom: 10%; right: -50px; animation-delay: -5s; }
+        .shape-3 { width: 150px; height: 150px; background: #3B82F6; top: 40%; left: 85%; animation-delay: -9s; }
+
+        @keyframes floatShape {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(30px, 40px) rotate(25deg); }
+        }
+
+        /* Sticky Header / Navbar */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: linear-gradient(135deg, var(--bbc-red) 0%, var(--bbc-red-dark) 100%);
+            color: white;
+            padding: 14px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 8px 24px rgba(238, 28, 37, 0.25);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .brand-container {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo-wrapper {
+            background: white;
+            padding: 6px 12px;
+            border-radius: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 52px;
+            min-width: 72px;
+        }
+
+        .logo-wrapper img {
+            max-height: 40px;
+            max-width: 140px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .brand-title h1 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .brand-title p {
+            font-size: 0.82rem;
+            opacity: 0.9;
+        }
+
+        .live-status-badge {
+            background: rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 8px 16px;
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            background-color: #4ADE80;
+            border-radius: 50%;
+            box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+            animation: pulseGreen 1.5s infinite;
+        }
+
+        @keyframes pulseGreen {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+        }
+
+        /* Main Container */
+        main {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 26px 20px 110px;
+            position: relative;
+            z-index: 5;
+        }
+
+        .hero-instruction {
+            text-align: center;
+            margin-bottom: 24px;
+            animation: fadeInDown 0.7s ease-out;
+        }
+
+        .hero-instruction h2 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.95rem;
+            color: var(--bbc-dark);
+            margin-bottom: 8px;
+        }
+
+        .hero-instruction h2 span {
+            color: var(--bbc-red);
+        }
+
+        .hero-instruction p {
+            color: #64748B;
+            font-size: 0.98rem;
+            max-width: 660px;
+            margin: 0 auto;
+        }
+
+        /* Avatar Category Grid (Memanjang & ikut scroll / tenggelam ke atas) */
+        .avatar-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .avatar-card {
+            background: white;
+            border-radius: 24px;
+            padding: 20px 12px;
+            text-align: center;
+            cursor: pointer;
+            border: 3px solid transparent;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .avatar-card:hover {
+            transform: translateY(-7px) scale(1.02);
+            box-shadow: 0 18px 35px rgba(238, 28, 37, 0.14);
+            border-color: rgba(238, 28, 37, 0.3);
+        }
+
+        .avatar-card.active {
+            border-color: var(--bbc-red);
+            background: linear-gradient(180deg, #ffffff 0%, var(--bbc-red-light) 100%);
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 18px 35px rgba(238, 28, 37, 0.22);
+        }
+
+        .avatar-card.active::after {
+            content: 'DIPILIH';
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--bbc-red);
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 20px;
+            letter-spacing: 0.5px;
+        }
+
+        .avatar-svg-box {
+            width: 106px;
+            height: 106px;
+            margin: 0 auto 12px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: idleBob 3s infinite ease-in-out;
+        }
+
+        .avatar-card:nth-child(even) .avatar-svg-box {
+            animation-delay: -1.5s;
+        }
+
+        @keyframes idleBob {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .avatar-card h3 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.1rem;
+            color: var(--bbc-dark);
+            margin-bottom: 5px;
+        }
+
+        .avatar-card span {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748B;
+            background: #F1F5F9;
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+
+        .avatar-card.active span {
+            background: var(--bbc-red);
+            color: white;
+        }
+
+        /* Floating Mini Walking Pathway (Mengambang kecil di bawah agar daftar level luas & jelas) */
+        .floating-pathway-dock {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(740px, calc(100% - 32px));
+            height: 56px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16), 0 0 0 2px rgba(238, 28, 37, 0.22);
+            display: flex;
+            align-items: center;
+            padding: 0 12px 0 18px;
+            z-index: 95;
+            overflow: hidden;
+        }
+
+        .pathway-road {
+            position: absolute;
+            bottom: 8px;
+            left: 24px;
+            right: 24px;
+            height: 4px;
+            background: repeating-linear-gradient(90deg, var(--bbc-red) 0, var(--bbc-red) 14px, transparent 14px, transparent 26px);
+            border-radius: 4px;
+            opacity: 0.3;
+        }
+
+        .pathway-destination {
+            margin-left: auto;
+            background: var(--bbc-red);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 10px rgba(238, 28, 37, 0.3);
+            z-index: 2;
+            white-space: nowrap;
+        }
+
+        .walker-sprite {
+            position: absolute;
+            left: 14px;
+            bottom: 6px;
+            width: 42px;
+            height: 42px;
+            z-index: 3;
+            transition: left 1.05s cubic-bezier(0.25, 0.8, 0.25, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: #FEE2E2;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+        }
+
+        .walker-sprite.walking {
+            animation: walkBounce 0.26s infinite alternate ease-in-out;
+        }
+
+        @keyframes walkBounce {
+            0% { transform: translateY(0) rotate(-6deg); }
+            100% { transform: translateY(-7px) rotate(6deg); }
+        }
+
+        .pathway-hint {
+            position: absolute;
+            left: 66px;
+            right: 165px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--bbc-dark);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            z-index: 2;
+        }
+
+        /* Level Section Header & Legend */
+        .levels-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 18px 24px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        }
+
+        .selected-category-info h3 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.4rem;
+            color: var(--bbc-red);
+        }
+
+        .selected-category-info p {
+            font-size: 0.9rem;
+            color: #64748B;
+        }
+
+        .legend-box {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .legend-glow {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            background: #22C55E;
+            box-shadow: 0 0 10px #22C55E;
+        }
+
+        .legend-normal {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            background: #E2E8F0;
+            border: 1px solid #CBD5E1;
+        }
+
+        .btn-show-all {
+            background: var(--bbc-dark);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-show-all:hover {
+            background: var(--bbc-red);
+        }
+
+        /* Levels Grid */
+        .levels-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 18px;
+        }
+
+        .level-card {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            border: 2px solid #E2E8F0;
+            position: relative;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+            animation: cardPopIn 0.45s forwards;
+        }
+
+        @keyframes cardPopIn {
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .level-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 25px rgba(0,0,0,0.08);
+        }
+
+        .level-code {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.65rem;
+            font-weight: 700;
+            color: var(--bbc-red);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .level-name {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--bbc-dark);
+            margin-bottom: 12px;
+            line-height: 1.35;
+        }
+
+        .level-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: auto;
+        }
+
+        .cat-pill {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 8px;
+            background: #F1F5F9;
+            color: #475569;
+        }
+
+        /* ACTIVE / RUNNING CLASS GLOWING ANIMATION */
+        .level-card.class-running {
+            border-color: #22C55E;
+            background: linear-gradient(145deg, #ffffff 0%, #F0FDF4 100%);
+            animation: cardPopIn 0.45s forwards, activeClassGlow 1.8s infinite alternate ease-in-out;
+        }
+
+        @keyframes activeClassGlow {
+            0% {
+                box-shadow: 0 0 10px rgba(34, 197, 94, 0.35), inset 0 0 6px rgba(34, 197, 94, 0.15);
+                border-color: #22C55E;
+            }
+            100% {
+                box-shadow: 0 0 26px rgba(34, 197, 94, 0.85), 0 0 40px rgba(255, 184, 0, 0.35), inset 0 0 12px rgba(34, 197, 94, 0.25);
+                border-color: #16A34A;
+            }
+        }
+
+        .running-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #16A34A;
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            width: fit-content;
+            box-shadow: 0 3px 10px rgba(22, 163, 74, 0.35);
+        }
+
+        .running-badge .blink {
+            width: 8px;
+            height: 8px;
+            background: #FEF08A;
+            border-radius: 50%;
+            animation: blinkFast 0.8s infinite alternate;
+        }
+
+        @keyframes blinkFast {
+            from { opacity: 0.3; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1.2); }
+        }
+
+        .schedule-info {
+            font-size: 0.78rem;
+            color: #15803D;
+            font-weight: 600;
+            background: #DCFCE7;
+            padding: 6px 10px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 640px) {
+            header { padding: 12px 16px; }
+            .brand-title h1 { font-size: 1.15rem; }
+            .hero-instruction h2 { font-size: 1.5rem; }
+            .avatar-grid { grid-template-columns: repeat(2, 1fr); }
+            .pathway-hint { font-size: 0.74rem; left: 60px; right: 145px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+        <div class="shape shape-3"></div>
+    </div>
+
+    <!-- Sticky Header -->
+    <header id="mainHeader">
+        <div class="brand-container">
+            <div class="logo-wrapper">
+                <img id="bbcLogoImg"
+                     src="https://lh3.googleusercontent.com/d/1xp4tsE6RhaxXFSC7XQN45_3TOdUsUe5j=w400" 
+                     alt="Logo BBC"
+                     referrerpolicy="no-referrer"
+                     onerror="handleLogoFallback(this)">
+                <div id="bbc-fallback-logo" style="display:none; align-items:center; gap:6px; font-family:'Fredoka',sans-serif; font-weight:700; font-size:1.5rem; color:#EE1C25;">
+                    <span>BBC</span>
+                </div>
+            </div>
+            <div class="brand-title">
+                <h1>BBC English Course</h1>
+                <p>Build Better Communication &bull; Level &amp; Class Explorer</p>
+            </div>
+        </div>
+
+        <div class="live-status-badge" id="syncStatus">
+            <div class="pulse-dot"></div>
+            <span id="syncText">Menghubungkan ke Jadwal Spreadsheet...</span>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero-instruction">
+            <h2>Pilih Kelompokmu &amp; Temukan <span>Level BBC</span>!</h2>
+            <p>Klik salah satu kelompok usia/pendidikan di bawah ini. Avatar kelompok akan berjalan menuju daftar level yang sesuai dan menampilkan kelas yang <strong>sedang berjalan (menyala)</strong>.</p>
+        </section>
+
+        <!-- 6 Kategori Avatar Kelompok (Memanjang & Tenggelam ke atas saat scroll) -->
+        <section class="avatar-grid" id="avatarGrid">
+            <!-- 1. SD Kelas 1 - 3 -->
+            <div class="avatar-card" data-category="sd1_3" onclick="selectCategory('sd1_3', this)">
+                <div class="avatar-svg-box" style="background:#FEE2E2;">
+                    <svg viewBox="0 0 120 100" width="84" height="72" fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Anggota Kiri (Lebih Kecil) -->
+                        <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Kanan (Lebih Kecil) -->
+                        <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Tengah Utama (Lebih Besar + Topi SD) -->
+                        <path d="M44 28 C44 17, 76 17, 76 28 Z" fill="#EE1C25"/>
+                        <path d="M40 28 L80 28"/>
+                        <circle cx="60" cy="40" r="14" fill="#FFFFFF"/>
+                        <path d="M35 80 C35 61, 85 61, 85 80 Z" fill="#FFFFFF"/>
+                        <path d="M51 61 L60 70 L69 61"/>
+                    </svg>
+                </div>
+                <h3>SD Kelas 1 - 3</h3>
+                <span>Usia 6 - 9 Tahun</span>
+            </div>
+
+            <!-- 2. SD Kelas 4 - 6 -->
+            <div class="avatar-card" data-category="sd4_6" onclick="selectCategory('sd4_6', this)">
+                <div class="avatar-svg-box" style="background:#FEF3C7;">
+                    <svg viewBox="0 0 120 100" width="84" height="72" fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Anggota Kiri -->
+                        <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Kanan -->
+                        <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Tengah Utama (Kuncir & Dasi SD) -->
+                        <circle cx="43" cy="30" r="5.5" fill="#1E293B"/>
+                        <circle cx="77" cy="30" r="5.5" fill="#1E293B"/>
+                        <circle cx="60" cy="39" r="14.5" fill="#FFFFFF"/>
+                        <path d="M47 35 Q60 28 73 35"/>
+                        <path d="M35 80 C35 61, 85 61, 85 80 Z" fill="#FFFFFF"/>
+                        <path d="M60 61 L60 73"/>
+                    </svg>
+                </div>
+                <h3>SD Kelas 4 - 6</h3>
+                <span>Usia 9 - 12 Tahun</span>
+            </div>
+
+            <!-- 3. SMP Kelas 1 - 3 -->
+            <div class="avatar-card" data-category="smp" onclick="selectCategory('smp', this)">
+                <div class="avatar-svg-box" style="background:#DBEAFE;">
+                    <svg viewBox="0 0 120 100" width="84" height="72" fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Anggota Kiri -->
+                        <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Kanan -->
+                        <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Tengah Utama (Remaja SMP) -->
+                        <circle cx="60" cy="38" r="15" fill="#FFFFFF"/>
+                        <path d="M46 34 C49 22, 71 22, 74 34 C66 30, 56 34, 46 34 Z" fill="#1E293B"/>
+                        <path d="M34 80 C34 60, 86 60, 86 80 Z" fill="#FFFFFF"/>
+                        <path d="M49 60 L60 71 L71 60"/>
+                    </svg>
+                </div>
+                <h3>SMP Kelas 1 - 3</h3>
+                <span>Usia 12 - 15 Tahun</span>
+            </div>
+
+            <!-- 4. SMA Kelas 1 - 3 -->
+            <div class="avatar-card" data-category="sma" onclick="selectCategory('sma', this)">
+                <div class="avatar-svg-box" style="background:#E0E7FF;">
+                    <svg viewBox="0 0 120 100" width="84" height="72" fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Anggota Kiri -->
+                        <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Kanan -->
+                        <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Tengah Utama (Remaja SMA) -->
+                        <path d="M43 49 C42 21, 78 21, 77 49" fill="none"/>
+                        <circle cx="60" cy="38" r="14.5" fill="#FFFFFF"/>
+                        <path d="M47 34 Q60 27 73 34"/>
+                        <path d="M34 80 C34 60, 86 60, 86 80 Z" fill="#FFFFFF"/>
+                        <path d="M51 60 L60 72 L69 60"/>
+                    </svg>
+                </div>
+                <h3>SMA Kelas 1 - 3</h3>
+                <span>Usia 15 - 18 Tahun</span>
+            </div>
+
+            <!-- 5. Kuliah -->
+            <div class="avatar-card" data-category="kuliah" onclick="selectCategory('kuliah', this)">
+                <div class="avatar-svg-box" style="background:#FCE7F3;">
+                    <svg viewBox="0 0 120 100" width="84" height="72" fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Anggota Kiri -->
+                        <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Kanan -->
+                        <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Tengah Utama (Topi Toga Mahasiswa) -->
+                        <polygon points="60,15 36,24 60,32 84,24" fill="#1E293B"/>
+                        <line x1="82" y1="25" x2="82" y2="37"/>
+                        <circle cx="60" cy="41" r="13.5" fill="#FFFFFF"/>
+                        <path d="M34 80 C34 61, 86 61, 86 80 Z" fill="#FFFFFF"/>
+                        <path d="M50 61 L60 74 L70 61"/>
+                    </svg>
+                </div>
+                <h3>Kuliah</h3>
+                <span>Mahasiswa / Akademisi</span>
+            </div>
+
+            <!-- 6. Umum -->
+            <div class="avatar-card" data-category="umum" onclick="selectCategory('umum', this)">
+                <div class="avatar-svg-box" style="background:#DCFCE7;">
+                    <svg viewBox="0 0 120 100" width="84" height="72" fill="none" stroke="#1E293B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Anggota Kiri -->
+                        <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Kanan -->
+                        <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                        <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                        <!-- Anggota Tengah Utama (Profesional / Pekerja) -->
+                        <circle cx="60" cy="38" r="15" fill="#FFFFFF"/>
+                        <path d="M46 34 C49 22, 72 22, 74 34"/>
+                        <path d="M33 80 C33 60, 87 60, 87 80 Z" fill="#FFFFFF"/>
+                        <path d="M50 60 L60 74 L70 60"/>
+                        <line x1="60" y1="63" x2="60" y2="75"/>
+                    </svg>
+                </div>
+                <h3>Umum</h3>
+                <span>Pekerja &amp; Profesional</span>
+            </div>
+        </section>
+
+        <!-- Level Results Header -->
+        <div class="levels-header">
+            <div class="selected-category-info">
+                <h3 id="categoryTitle">Semua Level BBC English Course</h3>
+                <p id="categoryDesc">Menampilkan seluruh 40 program level dari Preparatory hingga Intensive Program.</p>
+            </div>
+
+            <div class="legend-box">
+                <div class="legend-item">
+                    <div class="legend-glow"></div>
+                    <span>Kelas Sedang Berjalan (Aktif)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-normal"></div>
+                    <span>Jadwal / Kelas Lainnya</span>
+                </div>
+                <button class="btn-show-all" onclick="showAllLevels()">Tampilkan Semua Level</button>
+            </div>
+        </div>
+
+        <!-- Levels Grid Container -->
+        <section class="levels-grid" id="levelsGrid">
+            <!-- Diisi otomatis oleh JavaScript -->
+        </section>
+    </main>
+
+    <!-- Floating Mini Walking Pathway (Mengambang kecil agar tampilan level tetap luas & jelas) -->
+    <div class="floating-pathway-dock" id="floatingPathway">
+        <div class="pathway-road"></div>
+        <div class="walker-sprite" id="walkerSprite">
+            <svg viewBox="0 0 120 100" width="32" height="28" fill="none" stroke="#1E293B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="27" cy="46" r="10" fill="#FFFFFF"/>
+                <path d="M12 76 C12 63, 42 63, 42 76 Z" fill="#FFFFFF"/>
+                <circle cx="93" cy="46" r="10" fill="#FFFFFF"/>
+                <path d="M78 76 C78 63, 108 63, 108 76 Z" fill="#FFFFFF"/>
+                <circle cx="60" cy="39" r="14" fill="#FFFFFF"/>
+                <path d="M35 80 C35 61, 85 61, 85 80 Z" fill="#FFFFFF"/>
+            </svg>
+        </div>
+        <div class="pathway-hint" id="pathwayHint">👈 Klik kelompok di atas untuk menuju level BBC!</div>
+        <div class="pathway-destination">
+            <span>🏫 Zona Level BBC</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * FALLBACK MULTI-ENDPOINT UNTUK LOGO GOOGLE DRIVE
+         * =========================================================================
+         */
+        const DRIVE_FILE_ID = "1xp4tsE6RhaxXFSC7XQN45_3TOdUsUe5j";
+        const LOGO_URLS = [
+            `https://lh3.googleusercontent.com/d/${DRIVE_FILE_ID}=w400`,
+            `https://drive.google.com/thumbnail?id=${DRIVE_FILE_ID}&sz=w400`,
+            `https://drive.google.com/uc?export=view&id=${DRIVE_FILE_ID}`
+        ];
+        let logoAttempt = 0;
+
+        function handleLogoFallback(imgEl) {
+            logoAttempt++;
+            if (logoAttempt < LOGO_URLS.length) {
+                imgEl.src = LOGO_URLS[logoAttempt];
+            } else {
+                imgEl.style.display = "none";
+                document.getElementById("bbc-fallback-logo").style.display = "flex";
+            }
+        }
+
+        /**
+         * =========================================================================
+         * KONEKSI GOOGLE SPREADSHEET (BACKEND)
+         * =========================================================================
+         */
+        const SPREADSHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRBRyWwqwnn_ebdyn32lznBUfvWsIA9B18mkoggvvoVgIufmyPAWiWLdvibtlzfuyu5CBy-vp6UHtmA/pub?output=csv"; 
+
+        const DEMO_ACTIVE_CLASSES = {
+            "PC1A": { status: "AKTIF", jadwal: "Senin & Rabu • 15.00 WIB" },
+            "PC2B": { status: "AKTIF", jadwal: "Selasa & Kamis • 15.00 WIB" },
+            "PC4A": { status: "AKTIF", jadwal: "Senin & Rabu • 16.30 WIB" },
+            "DCC1": { status: "AKTIF", jadwal: "Sabtu • 10.00 WIB" },
+            "PB1":  { status: "AKTIF", jadwal: "Selasa & Kamis • 16.30 WIB" },
+            "BE2":  { status: "AKTIF", jadwal: "Jumat • 16.00 WIB" },
+            "DCT2": { status: "AKTIF", jadwal: "Sabtu • 13.00 WIB" },
+            "BS1":  { status: "AKTIF", jadwal: "Senin & Rabu • 18.30 WIB" },
+            "INT1": { status: "AKTIF", jadwal: "Selasa & Kamis • 19.00 WIB" },
+            "ECIP1":{ status: "AKTIF", jadwal: "Sabtu • 15.00 WIB" }
+        };
+
+        const BBC_LEVELS = [
+            // SD 1 - 3 (PC1A sampai PC3B)
+            { code: "PC1A", name: "Preparatory Class 1A", categories: ["sd1_3"] },
+            { code: "PC1B", name: "Preparatory Class 1B", categories: ["sd1_3"] },
+            { code: "PC2A", name: "Preparatory Class 2A", categories: ["sd1_3"] },
+            { code: "PC2B", name: "Preparatory Class 2B", categories: ["sd1_3"] },
+            { code: "PC3A", name: "Preparatory Class 3A", categories: ["sd1_3"] },
+            { code: "PC3B", name: "Preparatory Class 3B", categories: ["sd1_3"] },
+
+            // SD 4 - 6 (PC4A sampai DCC3)
+            { code: "PC4A", name: "Preparatory Class 4A", categories: ["sd4_6"] },
+            { code: "PC4B", name: "Preparatory Class 4B", categories: ["sd4_6"] },
+            { code: "DCC1", name: "Dynamic Conversation for Children 1", categories: ["sd4_6"] },
+            { code: "PC5A", name: "Preparatory Class 5A", categories: ["sd4_6"] },
+            { code: "PC5B", name: "Preparatory Class 5B", categories: ["sd4_6"] },
+            { code: "DCC2", name: "Dynamic Conversation for Children 2", categories: ["sd4_6"] },
+            { code: "PC6A", name: "Preparatory Class 6A", categories: ["sd4_6"] },
+            { code: "PC6B", name: "Preparatory Class 6B", categories: ["sd4_6"] },
+            { code: "DCC3", name: "Dynamic Conversation for Children 3", categories: ["sd4_6"] },
+
+            // SMP (PB1 sampai BE2 + DCT1)
+            { code: "PB1",  name: "PreBeginner 1", categories: ["smp"] },
+            { code: "PB2",  name: "PreBeginner 2", categories: ["smp"] },
+            { code: "DCT1", name: "Dynamic Conversation for Teenagers 1", categories: ["smp"] },
+            { code: "BE1",  name: "Beginner 1", categories: ["smp"] },
+            { code: "BE2",  name: "Beginner 2", categories: ["smp"] },
+
+            // SMA (DCT2 sampai DCT3 + PE1-PE2)
+            { code: "DCT2", name: "Dynamic Conversation for Teenagers 2", categories: ["sma"] },
+            { code: "PE1",  name: "Pre-Elementary 1", categories: ["smp", "sma"] },
+            { code: "PE2",  name: "Pre-Elementary 2", categories: ["smp", "sma"] },
+            { code: "DCT3", name: "Dynamic Conversation for Teenagers 3", categories: ["sma"] },
+
+            // SMA, Kuliah, Umum (BS1 sampai ADV2 & ECIP1 sampai ECIP2)
+            { code: "BS1",  name: "Basic 1", categories: ["sma", "kuliah", "umum"] },
+            { code: "BS2",  name: "Basic 2", categories: ["sma", "kuliah", "umum"] },
+            { code: "DCA1", name: "Dynamic Conversation for Adults 1", categories: ["sma", "kuliah", "umum"] },
+            { code: "EL1",  name: "Elementary 1", categories: ["sma", "kuliah", "umum"] },
+            { code: "EL2",  name: "Elementary 2", categories: ["sma", "kuliah", "umum"] },
+            { code: "DCA2", name: "Dynamic Conversation for Adults 2", categories: ["sma", "kuliah", "umum"] },
+            { code: "INT1", name: "Intermediate 1", categories: ["sma", "kuliah", "umum"] },
+            { code: "INT2", name: "Intermediate 2", categories: ["sma", "kuliah", "umum"] },
+            { code: "DCA3", name: "Dynamic Conversation for Adults 3", categories: ["sma", "kuliah", "umum"] },
+            { code: "PI1",  name: "Post Intermediate 1", categories: ["sma", "kuliah", "umum"] },
+            { code: "PI2",  name: "Post Intermediate 2", categories: ["sma", "kuliah", "umum"] },
+            { code: "DCA4", name: "Dynamic Conversation for Adults 4", categories: ["sma", "kuliah", "umum"] },
+            { code: "ADV1", name: "Advanced 1", categories: ["sma", "kuliah", "umum"] },
+            { code: "ADV2", name: "Advanced 2", categories: ["sma", "kuliah", "umum"] },
+            { code: "ECIP1",name: "English Conversation Intensive Program", categories: ["sma", "kuliah", "umum"] },
+            { code: "ECIP2",name: "English Conversation Intensive Program 2", categories: ["sma", "kuliah", "umum"] }
+        ];
+
+        const CATEGORY_META = {
+            sd1_3:  { title: "Level SD Kelas 1 - 3", desc: "Program dasar menyenangkan untuk anak SD kelas 1 hingga 3 (PC1A – PC3B).", label: "SD 1-3" },
+            sd4_6:  { title: "Level SD Kelas 4 - 6", desc: "Pengembangan komunikasi aktif dan struktur dasar untuk SD kelas 4 hingga 6 (PC4A – DCC3).", label: "SD 4-6" },
+            smp:    { title: "Level SMP Kelas 1 - 3", desc: "Program remaja awal untuk membangun kepercayaan diri berbahasa Inggris (PB1 – BE2).", label: "SMP" },
+            sma:    { title: "Level SMA Kelas 1 - 3", desc: "Program remaja lanjutan hingga tingkat mahir & percakapan intensif (DCT2 – ECIP2).", label: "SMA" },
+            kuliah: { title: "Level Mahasiswa / Kuliah", desc: "Program akademik, komunikasi dewasa, dan intensif untuk mahasiswa (BS1 – ECIP2).", label: "Kuliah" },
+            umum:   { title: "Level Umum & Profesional", desc: "Program fleksibel untuk pekerja, karyawan, dan masyarakat umum (BS1 – ECIP2).", label: "Umum" }
+        };
+
+        let activeClassesMap = {};
+        let currentFilter = null;
+
+        // Parse CSV dari Google Sheets
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split(/\r?\n/);
+            const result = {};
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(",").map(c => c.replace(/^"|"$/g, '').trim());
+                if (cols.length >= 2) {
+                    const kode = cols[0].toUpperCase();
+                    const status = cols[1].toUpperCase();
+                    const jadwal = cols[2] || "Sedang Berlangsung";
+                    if (status === "AKTIF" || status === "BERJALAN" || status === "ON" || status === "YA") {
+                        result[kode] = { status: "AKTIF", jadwal: jadwal };
+                    }
+                }
+            }
+            return result;
+        }
+
+        // Load Data Spreadsheet
+        async function loadSpreadsheetData() {
+            const syncText = document.getElementById("syncText");
+            if (!SPREADSHEET_CSV_URL) {
+                activeClassesMap = DEMO_ACTIVE_CLASSES;
+                syncText.textContent = "Fallback Mode";
+                renderLevels(currentFilter);
+                return;
+            }
+
+            try {
+                const urlWithCacheBust = SPREADSHEET_CSV_URL + (SPREADSHEET_CSV_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
+                const response = await fetch(urlWithCacheBust);
+                if (!response.ok) throw new Error("Gagal mengambil CSV");
+                const csvText = await response.text();
+                activeClassesMap = parseCSV(csvText);
+                syncText.textContent = "Terhubung Live ke Spreadsheet (" + Object.keys(activeClassesMap).length + " Kelas Berjalan)";
+            } catch (err) {
+                console.error(err);
+                activeClassesMap = DEMO_ACTIVE_CLASSES;
+                syncText.textContent = "Fallback Mode";
+            }
+            renderLevels(currentFilter);
+        }
+
+        // Animasi Kelompok Berjalan di Pill Mengambang Bawah
+        function triggerWalkingAnimation(cardElement, catKey) {
+            const walker = document.getElementById("walkerSprite");
+            const hint = document.getElementById("pathwayHint");
+            const stage = document.getElementById("floatingPathway");
+
+            const svgClone = cardElement.querySelector("svg").cloneNode(true);
+            svgClone.setAttribute("width", "32");
+            svgClone.setAttribute("height", "28");
+            const bgColor = cardElement.querySelector(".avatar-svg-box").style.background || "#FEE2E2";
+
+            walker.innerHTML = "";
+            walker.style.background = bgColor;
+            walker.appendChild(svgClone);
+
+            walker.style.transition = "none";
+            walker.style.left = "14px";
+            walker.classList.remove("walking");
+
+            void walker.offsetWidth;
+
+            const destWidth = document.querySelector(".pathway-destination").offsetWidth;
+            const targetLeft = stage.clientWidth - destWidth - 62;
+            hint.textContent = `🏃‍♂️ Kelompok ${CATEGORY_META[catKey].label} menuju level BBC...`;
+
+            walker.style.transition = "left 1.05s cubic-bezier(0.25, 0.8, 0.25, 1)";
+            walker.classList.add("walking");
+            walker.style.left = Math.max(24, targetLeft) + "px";
+
+            setTimeout(() => {
+                walker.classList.remove("walking");
+                hint.textContent = `✅ Tiba di Zona ${CATEGORY_META[catKey].title}!`;
+            }, 1100);
+        }
+
+        // Saat Kategori Kelompok Diklik (Langsung keluar hasil & fokus ke daftar level seperti versi 1)
+        function selectCategory(catKey, cardElement) {
+            currentFilter = catKey;
+
+            document.querySelectorAll(".avatar-card").forEach(c => c.classList.remove("active"));
+            cardElement.classList.add("active");
+
+            triggerWalkingAnimation(cardElement, catKey);
+
+            document.getElementById("categoryTitle").textContent = CATEGORY_META[catKey].title;
+            document.getElementById("categoryDesc").textContent = CATEGORY_META[catKey].desc;
+
+            // Langsung render daftar level tanpa jeda & scroll ke bagian hasil level
+            renderLevels(catKey);
+            const headerOffset = document.getElementById("mainHeader").offsetHeight + 16;
+            const targetTop = document.querySelector(".levels-header").getBoundingClientRect().top + window.scrollY - headerOffset;
+            window.scrollTo({ top: targetTop, behavior: "smooth" });
+        }
+
+        // Tampilkan Semua Level
+        function showAllLevels() {
+            currentFilter = null;
+            document.querySelectorAll(".avatar-card").forEach(c => c.classList.remove("active"));
+            document.getElementById("categoryTitle").textContent = "Semua Level BBC English Course";
+            document.getElementById("categoryDesc").textContent = "Menampilkan seluruh 40 program level dari Preparatory hingga Intensive Program.";
+            document.getElementById("pathwayHint").textContent = "👈 Klik kelompok di atas untuk menuju level BBC!";
+            renderLevels(null);
+        }
+
+        // Render Kartu Level
+        function renderLevels(filterKey) {
+            const grid = document.getElementById("levelsGrid");
+            grid.innerHTML = "";
+
+            const filtered = filterKey 
+                ? BBC_LEVELS.filter(lvl => lvl.categories.includes(filterKey))
+                : BBC_LEVELS;
+
+            filtered.forEach((lvl, idx) => {
+                const activeInfo = activeClassesMap[lvl.code];
+                const isRunning = Boolean(activeInfo);
+
+                const card = document.createElement("div");
+                card.className = "level-card" + (isRunning ? " class-running" : "");
+                card.style.animationDelay = `${idx * 0.035}s`;
+
+                const categoryBadges = lvl.categories
+                    .map(c => `<span class="cat-pill">${CATEGORY_META[c].label}</span>`)
+                    .join("");
+
+                card.innerHTML = `
+                    <div>
+                        ${isRunning ? `
+                            <div class="running-badge">
+                                <span class="blink"></span>
+                                <span>SEDANG BERJALAN</span>
+                            </div>
+                        ` : ''}
+                        <div class="level-code">
+                            <span>${lvl.code}</span>
+                        </div>
+                        <div class="level-name">${lvl.name}</div>
+                        ${isRunning ? `<div class="schedule-info">📅 ${activeInfo.jadwal}</div>` : ''}
+                    </div>
+                    <div class="level-tags">
+                        ${categoryBadges}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Inisialisasi
+        loadSpreadsheetData();
+        setInterval(loadSpreadsheetData, 30000);
+    </script>
+</body>
+</html>
