@@ -178,8 +178,11 @@
     </div>
 
     <!-- Bottom Actions -->
-    <div class="mt-8 flex justify-center no-print">
-      <button onclick="window.print()" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-lg px-8 py-3.5 rounded-2xl shadow-lg hover:shadow-indigo-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-3">
+    <div class="mt-8 flex flex-col sm:flex-row justify-center items-center gap-4 no-print">
+      <button id="copy-btn" onclick="copyAnswersToClipboard()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg px-8 py-3.5 rounded-2xl shadow-lg hover:shadow-emerald-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3">
+        <i class="fa-solid fa-copy text-xl"></i> Copy Answers for Chat
+      </button>
+      <button onclick="window.print()" class="w-full sm:w-auto bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-lg px-8 py-3.5 rounded-2xl shadow-lg hover:shadow-indigo-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3">
         <i class="fa-solid fa-file-arrow-down text-xl"></i> Finish & Save as PDF
       </button>
     </div>
@@ -306,6 +309,61 @@
       const percentage = Math.round((answeredCount / questionsData.length) * 100);
       document.getElementById('progress-bar').style.width = `${percentage}%`;
       document.getElementById('progress-text').textContent = `${answeredCount} / ${questionsData.length} Completed`;
+    }
+
+    // Copy answers formatted cleanly for pasting into personal chat
+    function copyAnswersToClipboard() {
+      const studentName = document.getElementById('student-name').value.trim() || "(Belum diisi)";
+      const quizDate = document.getElementById('quiz-date').value || "-";
+
+      let formattedText = `*Social Media Slang Worksheet*\n`;
+      formattedText += `Nama: ${studentName}\n`;
+      formattedText += `Tanggal: ${quizDate}\n`;
+      formattedText += `----------------------------------\n\n`;
+
+      questionsData.forEach((q, index) => {
+        const textarea = document.getElementById(`ans-${q.id}`);
+        const answer = textarea && textarea.value.trim() ? textarea.value.trim() : "(Belum dijawab)";
+        formattedText += `${index + 1}. *${q.abbr}*: ${answer}\n\n`;
+      });
+
+      const showCopiedFeedback = () => {
+        const btn = document.getElementById('copy-btn');
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = `<i class="fa-solid fa-check text-xl"></i> Tersalin! Tinggal Paste di Chat`;
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+        btn.classList.add('bg-teal-700');
+        setTimeout(() => {
+          btn.innerHTML = originalHTML;
+          btn.classList.remove('bg-teal-700');
+          btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        }, 2500);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(formattedText).then(showCopiedFeedback).catch(() => {
+          fallbackCopyText(formattedText, showCopiedFeedback);
+        });
+      } else {
+        fallbackCopyText(formattedText, showCopiedFeedback);
+      }
+    }
+
+    function fallbackCopyText(text, callback) {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.position = "fixed";
+      textArea.style.left = "-9999px";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        callback();
+      } catch (err) {
+        alert("Gagal menyalin otomatis. Silakan salin manual.");
+      }
+      document.body.removeChild(textArea);
     }
 
     // Reset worksheet
