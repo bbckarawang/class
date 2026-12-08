@@ -184,24 +184,99 @@
                     </div>
 
                     <!-- Margin & Gutter (mm) -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label for="outer-margin" class="block text-xs font-semibold text-slate-700 mb-1">
-                                Margin Luar (mm)
+                    <div class="pt-3 border-t border-slate-100 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-800 uppercase tracking-wider">Pengaturan Margin & Potong (mm)</label>
+                            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 cursor-pointer">
+                                <input id="link-outer-margins" type="checkbox" checked class="w-3.5 h-3.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                                <span>Kunci Margin Luar Simetris</span>
                             </label>
-                            <div class="relative">
-                                <input id="outer-margin" type="number" min="0" max="30" step="0.5" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                <span class="absolute right-3 top-2 text-xs text-slate-400 font-mono">mm</span>
+                        </div>
+
+                        <!-- Preset Cepat Margin -->
+                        <div>
+                            <span class="block text-[11px] font-medium text-slate-500 mb-1.5">Preset Cepat:</span>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" data-preset="borderless" class="preset-btn px-2.5 py-1.5 rounded-lg border border-indigo-600 bg-indigo-50 text-indigo-700 text-[11px] font-semibold text-left hover:bg-indigo-100 transition-colors cursor-pointer">
+                                    0 mm (Borderless)
+                                </button>
+                                <button type="button" data-preset="center-only" class="preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold text-left hover:bg-slate-50 transition-colors cursor-pointer">
+                                    Margin Tengah Saja (0 mm Luar)
+                                </button>
+                                <button type="button" data-preset="symmetric-5" class="preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold text-left hover:bg-slate-50 transition-colors cursor-pointer">
+                                    5 mm Simetris
+                                </button>
+                                <button type="button" data-preset="printer-comp" class="preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold text-left hover:bg-slate-50 transition-colors cursor-pointer">
+                                    Kompensasi Printer (5 mm)
+                                </button>
                             </div>
                         </div>
+
+                        <!-- Margin Luar 4 Sisi (Atas, Bawah, Kiri, Kanan) -->
                         <div>
-                            <label for="center-gutter" class="block text-xs font-semibold text-slate-700 mb-1">
-                                Jarak Tengah / Gutter
-                            </label>
-                            <div class="relative">
-                                <input id="center-gutter" type="number" min="0" max="30" step="0.5" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                <span class="absolute right-3 top-2 text-xs text-slate-400 font-mono">mm</span>
+                            <span class="block text-xs font-semibold text-slate-700 mb-1.5">Margin Luar Lembar (mm)</span>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div>
+                                    <label for="margin-top" class="block text-[10px] font-medium text-slate-500 mb-0.5">Atas</label>
+                                    <input id="margin-top" type="number" min="0" max="40" step="0.5" value="0" class="outer-margin-input w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="margin-bottom" class="block text-[10px] font-medium text-slate-500 mb-0.5">Bawah</label>
+                                    <input id="margin-bottom" type="number" min="0" max="40" step="0.5" value="0" class="outer-margin-input w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="margin-left" class="block text-[10px] font-medium text-slate-500 mb-0.5">Kiri</label>
+                                    <input id="margin-left" type="number" min="0" max="40" step="0.5" value="0" class="outer-margin-input w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="margin-right" class="block text-[10px] font-medium text-slate-500 mb-0.5">Kanan</label>
+                                    <input id="margin-right" type="number" min="0" max="40" step="0.5" value="0" class="outer-margin-input w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
                             </div>
+                        </div>
+
+                        <!-- Gutter Tengah (Jarak Tengah / Center Margin) -->
+                        <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3">
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="center-gutter" class="text-xs font-bold text-amber-900">
+                                    Gutter Tengah / Jarak Potong (mm)
+                                </label>
+                                <span id="gutter-split-info" class="text-[11px] font-mono font-semibold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">
+                                    0.0 mm kiri + 0.0 mm kanan
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <input id="center-gutter-range" type="range" min="0" max="30" step="0.5" value="0" class="flex-1 accent-amber-600 cursor-pointer">
+                                <div class="relative w-20 shrink-0">
+                                    <input id="center-gutter" type="number" min="0" max="30" step="0.5" value="0" class="w-full rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                    <span class="absolute right-2 top-1 text-[10px] text-slate-400 font-mono">mm</span>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-amber-800/90 mt-1.5 leading-snug">
+                                Dibagi 2 sama besar di sisi kiri & kanan garis potong tengah agar tepi dalam kedua halaman seimbang setelah dipotong.
+                            </p>
+                        </div>
+
+                        <!-- Zoom Konten / Pangkas Margin Putih Asli PDF -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="content-zoom" class="text-xs font-bold text-slate-800">
+                                    Perbesaran Konten / Pangkas Margin Putih Asli
+                                </label>
+                                <button type="button" id="btn-reset-zoom" class="text-[11px] font-medium text-indigo-600 hover:underline cursor-pointer">
+                                    Reset (100%)
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <input id="content-zoom-range" type="range" min="90" max="140" step="1" value="100" class="flex-1 accent-indigo-600 cursor-pointer">
+                                <div class="relative w-20 shrink-0">
+                                    <input id="content-zoom" type="number" min="90" max="140" step="1" value="100" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <span class="absolute right-2 top-1 text-[10px] text-slate-400 font-mono">%</span>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1.5 leading-snug">
+                                Naikkan ke <strong>105%–115%</strong> untuk memangkas margin putih bawaan dokumen A4 asli sehingga teks/konten lebih penuh ke tepi kertas saat dicetak.
+                            </p>
                         </div>
                     </div>
 
@@ -209,16 +284,24 @@
                     <div class="pt-2 border-t border-slate-100 space-y-2.5">
                         <label class="flex items-center justify-between cursor-pointer">
                             <div>
-                                <span class="text-sm font-medium text-slate-800 block">Garis Bantu Lipat / Potong Tengah</span>
-                                <span class="text-xs text-slate-500">Menambahkan tanda potong (crop/fold mark) tipis di tengah</span>
+                                <span class="text-sm font-medium text-slate-800 block">Tanda Potong Tengah (Crop/Fold Marks) di PDF</span>
+                                <span class="text-xs text-slate-500">Mencetak tanda potong tipis di ujung atas & bawah garis tengah</span>
                             </div>
                             <input id="show-fold-marks" type="checkbox" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
                         </label>
 
                         <label class="flex items-center justify-between cursor-pointer">
                             <div>
+                                <span class="text-sm font-medium text-slate-800 block">Garis Potong Tengah Penuh (Full Cut Line)</span>
+                                <span class="text-xs text-slate-500">Mencetak garis putus-putus tipis dari atas ke bawah di titik 50%</span>
+                            </div>
+                            <input id="show-full-cutline" type="checkbox" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        </label>
+
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <div>
                                 <span class="text-sm font-medium text-slate-800 block">Garis Tepi Slot Halaman</span>
-                                <span class="text-xs text-slate-500">Bingkai tipis 0.25pt di sekeliling area A6/A5</span>
+                                <span class="text-xs text-slate-500">Bingkai tipis 0.35pt di sekeliling area konten kiri & kanan</span>
                             </div>
                             <input id="show-slot-border" type="checkbox" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
                         </label>
@@ -239,21 +322,28 @@
                             </span>
                         </div>
 
-                        <!-- Navigasi Halaman Output -->
-                        <div class="flex items-center gap-2">
-                            <button id="btn-prev-sheet" disabled class="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer" title="Lembar Sebelumnya">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                                </svg>
-                            </button>
-                            <span id="sheet-indicator" class="text-xs font-semibold text-slate-700 min-w-[100px] text-center">
-                                Lembar 0 dari 0
-                            </span>
-                            <button id="btn-next-sheet" disabled class="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer" title="Lembar Berikutnya">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                                </svg>
-                            </button>
+                        <!-- Toggle Overlay Visual Pratinjau & Navigasi -->
+                        <div class="flex items-center gap-3">
+                            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none" title="Tampilkan panduan garis potong & area gutter di pratinjau">
+                                <input id="toggle-preview-guides" type="checkbox" checked class="w-3.5 h-3.5 text-rose-600 rounded border-slate-300 focus:ring-rose-500">
+                                <span>Panduan Potong</span>
+                            </label>
+
+                            <div class="flex items-center gap-1.5">
+                                <button id="btn-prev-sheet" disabled class="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer" title="Lembar Sebelumnya">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                                    </svg>
+                                </button>
+                                <span id="sheet-indicator" class="text-xs font-semibold text-slate-700 min-w-[96px] text-center">
+                                    Lembar 0 dari 0
+                                </span>
+                                <button id="btn-next-sheet" disabled class="p-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer" title="Lembar Berikutnya">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -295,11 +385,28 @@
                             </div>
 
                             <div class="relative flex items-center">
-                                <!-- Canvas Render Hasil PDF -->
+                                <!-- Canvas Render Hasil PDF + Overlay Visual Panduan Potong & Gutter -->
                                 <div class="relative bg-white shadow-xl ring-1 ring-slate-900/10 rounded-xs overflow-hidden">
                                     <canvas id="pdf-preview-canvas" class="block max-w-full h-auto"></canvas>
-                                    <!-- Garis bantu visual tengah (overlay non-cetak) -->
-                                    <div class="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-indigo-400/50"></div>
+                                    
+                                    <!-- Overlay Visual Panduan (Non-Cetak) -->
+                                    <div id="preview-guides-overlay" class="pointer-events-none absolute inset-0">
+                                        <!-- Zona Margin Luar (arsiran tipis) -->
+                                        <div id="guide-margin-top" class="absolute top-0 inset-x-0 bg-indigo-500/10 border-b border-dashed border-indigo-400/50"></div>
+                                        <div id="guide-margin-bottom" class="absolute bottom-0 inset-x-0 bg-indigo-500/10 border-t border-dashed border-indigo-400/50"></div>
+                                        <div id="guide-margin-left" class="absolute left-0 inset-y-0 bg-indigo-500/10 border-r border-dashed border-indigo-400/50"></div>
+                                        <div id="guide-margin-right" class="absolute right-0 inset-y-0 bg-indigo-500/10 border-l border-dashed border-indigo-400/50"></div>
+
+                                        <!-- Zona Gutter Tengah (Area Aman Potong) -->
+                                        <div id="guide-gutter-zone" class="absolute inset-y-0 bg-amber-400/20 border-x border-dashed border-amber-500/70" style="left: 50%; width: 0px; transform: translateX(-50%);"></div>
+
+                                        <!-- Garis Potong Tengah (Cut Line X = 50%) -->
+                                        <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l-2 border-dashed border-rose-500/85 flex flex-col justify-between items-center py-1">
+                                            <span id="cutline-badge" class="bg-rose-600 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-xs whitespace-nowrap">
+                                                ✂ POTONG 105 mm
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Label Dimensi Kanan -->
@@ -331,6 +438,25 @@
                         </div>
                         <div class="font-mono text-[11px] text-slate-500">
                             1 mm = 2.83465 pt
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Panduan Pengaturan Dialog Print agar Tidak Ada Margin Tambahan -->
+                <section class="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                            </svg>
+                        </div>
+                        <div class="space-y-1.5 text-xs text-slate-700">
+                            <h3 class="font-bold text-indigo-950 text-sm">Tips Cetak Fisik agar Margin Presisi & Kanan-Kiri Seimbang:</h3>
+                            <ul class="list-disc list-inside space-y-1 text-slate-700 leading-relaxed">
+                                <li><strong>Matikan Auto-Fit Printer:</strong> Di jendela Print (Chrome / Adobe Acrobat / Windows), pilih <strong>Scale: 100%</strong> atau <strong>Actual Size</strong> (jangan pilih <em>Fit to Printable Area</em>, karena printer akan menyusutkan dokumen dan menambah margin putih ekstra).</li>
+                                <li><strong>Aktifkan Borderless (Jika Kertas Pas A5):</strong> Pilih ukuran kertas <strong>A5</strong>, orientasi <strong>Landscape</strong>, dan aktifkan opsi <strong>Borderless / Margins: None</strong> pada driver printer jika tersedia.</li>
+                                <li><strong>Agar Hasil Potong Tengah Seimbang:</strong> Gunakan preset <strong>"Margin Tengah Saja (0 mm Luar)"</strong> dengan Gutter Tengah <strong>6–10 mm</strong> (3–5 mm per sisi). Saat dipotong tepat di garis merah tengah (<strong>105 mm</strong>), sisi kiri dan kanan potongan akan memiliki jarak margin putih yang identik.</li>
+                            </ul>
                         </div>
                     </div>
                 </section>
@@ -382,23 +508,47 @@
             btnDownload: document.getElementById('btn-download'),
             btnLoadSample: document.getElementById('btn-load-sample'),
             
-            // Pengaturan
+            // Pengaturan Ukuran & Mode
             targetSizeRadios: document.querySelectorAll('input[name="targetSize"]'),
             cardSizeA5: document.getElementById('card-size-a5'),
             cardSizeA4: document.getElementById('card-size-a4'),
             impositionMode: document.getElementById('imposition-mode'),
             modeDescription: document.getElementById('mode-description'),
             fitMode: document.getElementById('fit-mode'),
-            outerMargin: document.getElementById('outer-margin'),
+            
+            // Kontrol Margin, Gutter & Zoom
+            linkOuterMargins: document.getElementById('link-outer-margins'),
+            presetBtns: document.querySelectorAll('.preset-btn'),
+            marginTop: document.getElementById('margin-top'),
+            marginBottom: document.getElementById('margin-bottom'),
+            marginLeft: document.getElementById('margin-left'),
+            marginRight: document.getElementById('margin-right'),
+            outerMarginInputs: document.querySelectorAll('.outer-margin-input'),
             centerGutter: document.getElementById('center-gutter'),
+            centerGutterRange: document.getElementById('center-gutter-range'),
+            gutterSplitInfo: document.getElementById('gutter-split-info'),
+            contentZoom: document.getElementById('content-zoom'),
+            contentZoomRange: document.getElementById('content-zoom-range'),
+            btnResetZoom: document.getElementById('btn-reset-zoom'),
+
+            // Opsi Garis Bantu
             showFoldMarks: document.getElementById('show-fold-marks'),
+            showFullCutline: document.getElementById('show-full-cutline'),
             showSlotBorder: document.getElementById('show-slot-border'),
+            togglePreviewGuides: document.getElementById('toggle-preview-guides'),
 
             // Pratinjau
             previewLoader: document.getElementById('preview-loader'),
             previewEmpty: document.getElementById('preview-empty'),
             sheetStage: document.getElementById('sheet-stage'),
             previewCanvas: document.getElementById('pdf-preview-canvas'),
+            previewGuidesOverlay: document.getElementById('preview-guides-overlay'),
+            guideMarginTop: document.getElementById('guide-margin-top'),
+            guideMarginBottom: document.getElementById('guide-margin-bottom'),
+            guideMarginLeft: document.getElementById('guide-margin-left'),
+            guideMarginRight: document.getElementById('guide-margin-right'),
+            guideGutterZone: document.getElementById('guide-gutter-zone'),
+            cutlineBadge: document.getElementById('cutline-badge'),
             previewDimBadge: document.getElementById('preview-dim-badge'),
             sheetIndicator: document.getElementById('sheet-indicator'),
             btnPrevSheet: document.getElementById('btn-prev-sheet'),
@@ -628,24 +778,41 @@
                 const targetSpec = PAPER_SIZES_MM[selectedSizeKey];
                 const mode = dom.impositionMode.value;
                 const fitMode = dom.fitMode.value;
-                const marginMm = Math.max(0, parseFloat(dom.outerMargin.value) || 0);
+
+                // Margin luar per sisi (mm) & Gutter tengah (mm)
+                const mTopMm = Math.max(0, parseFloat(dom.marginTop.value) || 0);
+                const mBottomMm = Math.max(0, parseFloat(dom.marginBottom.value) || 0);
+                const mLeftMm = Math.max(0, parseFloat(dom.marginLeft.value) || 0);
+                const mRightMm = Math.max(0, parseFloat(dom.marginRight.value) || 0);
                 const gutterMm = Math.max(0, parseFloat(dom.centerGutter.value) || 0);
+                const zoomFactor = Math.max(0.5, Math.min(2.0, (parseFloat(dom.contentZoom.value) || 100) / 100));
+
                 const drawFoldMarks = dom.showFoldMarks.checked;
+                const drawFullCutline = dom.showFullCutline.checked;
                 const drawSlotBorder = dom.showSlotBorder.checked;
 
                 // Konversi dimensi target ke PostScript Points (pt)
                 const sheetWidthPt = targetSpec.width * MM_TO_PT;
                 const sheetHeightPt = targetSpec.height * MM_TO_PT;
-                const marginPt = marginMm * MM_TO_PT;
+                const mTopPt = mTopMm * MM_TO_PT;
+                const mBottomPt = mBottomMm * MM_TO_PT;
+                const mLeftPt = mLeftMm * MM_TO_PT;
+                const mRightPt = mRightMm * MM_TO_PT;
                 const gutterPt = gutterMm * MM_TO_PT;
 
-                // Hitung dimensi masing-masing slot (Kiri dan Kanan)
-                const slotWidthPt = (sheetWidthPt - (2 * marginPt) - gutterPt) / 2;
-                const slotHeightPt = sheetHeightPt - (2 * marginPt);
+                // Garis potong tengah selalu berada tepat di X = 50% lebar kertas
+                const centerXPt = sheetWidthPt / 2;
+                const halfGutterPt = gutterPt / 2;
 
-                const leftSlotX = marginPt;
-                const rightSlotX = marginPt + slotWidthPt + gutterPt;
-                const slotY = marginPt;
+                // Hitung dimensi & koordinat masing-masing slot (Kiri dan Kanan)
+                const leftSlotX = mLeftPt;
+                const leftSlotWidthPt = Math.max(10, (centerXPt - halfGutterPt) - mLeftPt);
+
+                const rightSlotX = centerXPt + halfGutterPt;
+                const rightSlotWidthPt = Math.max(10, (sheetWidthPt - mRightPt) - rightSlotX);
+
+                const slotY = mBottomPt;
+                const slotHeightPt = Math.max(10, sheetHeightPt - mTopPt - mBottomPt);
 
                 // Muat semua PDF sumber ke memori pdf-lib sekali saja untuk efisiensi
                 const loadedSourceDocs = new Map();
@@ -663,31 +830,43 @@
                     const pair = pairs[s];
                     const outPage = outDoc.addPage([sheetWidthPt, sheetHeightPt]);
 
-                    // Fungsi pembantu untuk menggambar satu halaman sumber ke slot tertentu
-                    const drawIntoSlot = async (pageInfo, targetX, targetY) => {
+                    // Fungsi pembantu untuk menggambar satu halaman sumber ke slot tertentu dengan clipping presisi
+                    const drawIntoSlot = async (pageInfo, targetX, targetY, targetW, targetH) => {
                         if (!pageInfo) return 'Halaman Kosong (Otomatis)';
 
                         const srcDoc = loadedSourceDocs.get(pageInfo.fileId);
                         const [embeddedPage] = await outDoc.embedPdf(srcDoc, [pageInfo.pageIndex]);
                         const { width: srcW, height: srcH } = embeddedPage.size();
 
-                        let scale;
+                        let baseScale;
                         if (fitMode === 'exact50') {
-                            // Skala tepat 50% (atau 70.71% jika target A4 Landscape)
-                            scale = selectedSizeKey === 'A5_LANDSCAPE' ? 0.5 : (1 / Math.SQRT2);
+                            baseScale = selectedSizeKey === 'A5_LANDSCAPE' ? 0.5 : (1 / Math.SQRT2);
                         } else {
-                            // Fit / Contain proporsional agar masuk ke dalam slot tanpa terpotong
-                            const scaleX = slotWidthPt / srcW;
-                            const scaleY = slotHeightPt / srcH;
-                            scale = Math.min(scaleX, scaleY);
+                            const scaleX = targetW / srcW;
+                            const scaleY = targetH / srcH;
+                            baseScale = Math.min(scaleX, scaleY);
                         }
 
-                        const drawnW = srcW * scale;
-                        const drawnH = srcH * scale;
+                        // Terapkan faktor zoom konten (untuk memangkas margin putih bawaan dokumen asli)
+                        const finalScale = baseScale * zoomFactor;
+                        const drawnW = srcW * finalScale;
+                        const drawnH = srcH * finalScale;
 
                         // Pusatkan halaman secara presisi di dalam slot
-                        const drawX = targetX + (slotWidthPt - drawnW) / 2;
-                        const drawY = targetY + (slotHeightPt - drawnH) / 2;
+                        const drawX = targetX + (targetW - drawnW) / 2;
+                        const drawY = targetY + (targetH - drawnH) / 2;
+
+                        // Gunakan clipping path agar konten yang di-zoom tidak meluber melewati margin/gutter slot
+                        outPage.pushOperators(
+                            PDFLib.pushGraphicsState(),
+                            PDFLib.moveTo(targetX, targetY),
+                            PDFLib.lineTo(targetX + targetW, targetY),
+                            PDFLib.lineTo(targetX + targetW, targetY + targetH),
+                            PDFLib.lineTo(targetX, targetY + targetH),
+                            PDFLib.closePath(),
+                            PDFLib.clip(),
+                            PDFLib.endPath()
+                        );
 
                         outPage.drawPage(embeddedPage, {
                             x: drawX,
@@ -696,44 +875,52 @@
                             height: drawnH
                         });
 
+                        outPage.pushOperators(PDFLib.popGraphicsState());
+
                         return `Hal. ${pageInfo.globalPageNum} (${pageInfo.fileName})`;
                     };
 
-                    const leftLabel = await drawIntoSlot(pair.left, leftSlotX, slotY);
-                    const rightLabel = await drawIntoSlot(pair.right, rightSlotX, slotY);
+                    const leftLabel = await drawIntoSlot(pair.left, leftSlotX, slotY, leftSlotWidthPt, slotHeightPt);
+                    const rightLabel = await drawIntoSlot(pair.right, rightSlotX, slotY, rightSlotWidthPt, slotHeightPt);
                     state.sheetsMeta.push({ leftLabel, rightLabel });
 
                     // Gambar bingkai slot tipis jika diaktifkan
                     if (drawSlotBorder) {
                         const borderOpts = {
-                            width: slotWidthPt,
-                            height: slotHeightPt,
-                            borderColor: rgb(0.75, 0.78, 0.82),
+                            borderColor: rgb(0.72, 0.75, 0.8),
                             borderWidth: 0.35
                         };
-                        outPage.drawRectangle({ x: leftSlotX, y: slotY, ...borderOpts });
-                        outPage.drawRectangle({ x: rightSlotX, y: slotY, ...borderOpts });
+                        outPage.drawRectangle({ x: leftSlotX, y: slotY, width: leftSlotWidthPt, height: slotHeightPt, ...borderOpts });
+                        outPage.drawRectangle({ x: rightSlotX, y: slotY, width: rightSlotWidthPt, height: slotHeightPt, ...borderOpts });
                     }
 
-                    // Gambar garis bantu lipat / potong tengah (crop/fold marks)
-                    if (drawFoldMarks) {
-                        const centerX = sheetWidthPt / 2;
-                        const markLen = 4 * MM_TO_PT; // 4 mm
-                        const markColor = rgb(0.45, 0.45, 0.45);
-
-                        // Tanda potong tengah atas
+                    // Gambar garis bantu potong tengah penuh (dari atas ke bawah) jika diaktifkan
+                    if (drawFullCutline) {
                         outPage.drawLine({
-                            start: { x: centerX, y: sheetHeightPt },
-                            end: { x: centerX, y: sheetHeightPt - markLen },
-                            thickness: 0.4,
+                            start: { x: centerXPt, y: 0 },
+                            end: { x: centerXPt, y: sheetHeightPt },
+                            thickness: 0.35,
+                            dashArray: [3, 3],
+                            color: rgb(0.55, 0.55, 0.55)
+                        });
+                    }
+
+                    // Gambar tanda potong tengah di ujung atas & bawah (crop/fold marks)
+                    if (drawFoldMarks) {
+                        const markLen = 4.5 * MM_TO_PT;
+                        const markColor = rgb(0.35, 0.35, 0.35);
+
+                        outPage.drawLine({
+                            start: { x: centerXPt, y: sheetHeightPt },
+                            end: { x: centerXPt, y: sheetHeightPt - markLen },
+                            thickness: 0.45,
                             color: markColor
                         });
 
-                        // Tanda potong tengah bawah
                         outPage.drawLine({
-                            start: { x: centerX, y: 0 },
-                            end: { x: centerX, y: markLen },
-                            thickness: 0.4,
+                            start: { x: centerXPt, y: 0 },
+                            end: { x: centerXPt, y: markLen },
+                            thickness: 0.45,
                             color: markColor
                         });
                     }
@@ -747,12 +934,17 @@
                 const loadingTask = pdfjsLib.getDocument({ data: state.generatedPdfBytes.slice() });
                 state.pdfJsDoc = await loadingTask.promise;
 
-                // Pastikan indeks halaman pratinjau valid
                 if (state.currentSheetIndex >= state.pdfJsDoc.numPages) {
                     state.currentSheetIndex = Math.max(0, state.pdfJsDoc.numPages - 1);
                 }
 
-                updateRulerAndSummary(targetSpec, slotWidthPt / MM_TO_PT, slotHeightPt / MM_TO_PT);
+                updateRulerAndSummary(
+                    targetSpec,
+                    leftSlotWidthPt / MM_TO_PT,
+                    rightSlotWidthPt / MM_TO_PT,
+                    slotHeightPt / MM_TO_PT,
+                    { mTopMm, mBottomMm, mLeftMm, mRightMm, gutterMm }
+                );
                 await renderPreviewSheet(state.currentSheetIndex);
 
             } catch (err) {
@@ -764,19 +956,34 @@
         }
 
         /**
-         * Memperbarui label penggaris milimeter & ringkasan teknis
+         * Memperbarui label penggaris milimeter, overlay visual margin/gutter, & ringkasan teknis
          */
-        function updateRulerAndSummary(targetSpec, slotWmm, slotHmm) {
+        function updateRulerAndSummary(targetSpec, leftWmm, rightWmm, slotHmm, margins) {
             const wPt = (targetSpec.width * MM_TO_PT).toFixed(2);
             const hPt = (targetSpec.height * MM_TO_PT).toFixed(2);
+            const halfW = (targetSpec.width / 2).toFixed(1).replace(/\.0$/, '');
 
             dom.previewDimBadge.textContent = `${targetSpec.width} × ${targetSpec.height} mm (${wPt} × ${hPt} pt)`;
-            dom.rulerTopLabel.textContent = `← Lebar: ${targetSpec.width} mm (Slot: ${slotWmm.toFixed(1)} × ${slotHmm.toFixed(1)} mm) →`;
+            dom.rulerTopLabel.textContent = `← Lebar: ${targetSpec.width} mm (Potong Tengah: ${halfW} mm) →`;
             dom.rulerMaxX.textContent = `${targetSpec.width} mm`;
             dom.rulerRightLabel.textContent = `${targetSpec.height} mm`;
             dom.rulerMaxY.textContent = `${targetSpec.height}`;
+            dom.cutlineBadge.textContent = `✂ POTONG ${halfW} mm`;
 
-            dom.techSummary.innerHTML = `Output: <strong>${targetSpec.label}</strong> • Total <strong>${state.sheetsMeta.length} lembar</strong> siap cetak dari ${state.sourcePages.length} halaman sumber.`;
+            // Perbarui overlay visual margin luar & gutter tengah berbasis persentase dimensi kertas
+            const topPct = (margins.mTopMm / targetSpec.height) * 100;
+            const bottomPct = (margins.mBottomMm / targetSpec.height) * 100;
+            const leftPct = (margins.mLeftMm / targetSpec.width) * 100;
+            const rightPct = (margins.mRightMm / targetSpec.width) * 100;
+            const gutterPct = (margins.gutterMm / targetSpec.width) * 100;
+
+            dom.guideMarginTop.style.height = `${topPct}%`;
+            dom.guideMarginBottom.style.height = `${bottomPct}%`;
+            dom.guideMarginLeft.style.width = `${leftPct}%`;
+            dom.guideMarginRight.style.width = `${rightPct}%`;
+            dom.guideGutterZone.style.width = `${gutterPct}%`;
+
+            dom.techSummary.innerHTML = `Output: <strong>${targetSpec.label}</strong> • Area Konten Kiri: <strong>${leftWmm.toFixed(1)}×${slotHmm.toFixed(1)} mm</strong>, Kanan: <strong>${rightWmm.toFixed(1)}×${slotHmm.toFixed(1)} mm</strong> (${state.sheetsMeta.length} lembar).`;
         }
 
         /**
@@ -1013,8 +1220,114 @@
         });
 
         // Perubahan parameter presisi lainnya
-        [dom.fitMode, dom.outerMargin, dom.centerGutter, dom.showFoldMarks, dom.showSlotBorder].forEach(el => {
+        [dom.fitMode, dom.showFoldMarks, dom.showFullCutline, dom.showSlotBorder].forEach(el => {
             el.addEventListener('change', () => generateImposedPdf());
+        });
+
+        // Toggle visibilitas panduan potong & gutter di kanvas pratinjau
+        dom.togglePreviewGuides.addEventListener('change', () => {
+            dom.previewGuidesOverlay.classList.toggle('hidden', !dom.togglePreviewGuides.checked);
+        });
+
+        // Sinkronisasi input Margin Luar (dengan opsi kunci simetris)
+        dom.outerMarginInputs.forEach(input => {
+            input.addEventListener('input', () => {
+                if (dom.linkOuterMargins.checked) {
+                    const val = input.value;
+                    dom.outerMarginInputs.forEach(other => {
+                        if (other !== input) other.value = val;
+                    });
+                }
+                clearActivePresetHighlight();
+                generateImposedPdf();
+            });
+        });
+
+        // Sinkronisasi Slider & Angka Gutter Tengah
+        function updateGutterUI(val) {
+            const num = Math.max(0, Math.min(30, parseFloat(val) || 0));
+            dom.centerGutter.value = num;
+            dom.centerGutterRange.value = num;
+            const half = (num / 2).toFixed(1);
+            dom.gutterSplitInfo.textContent = `${half} mm kiri + ${half} mm kanan`;
+        }
+
+        dom.centerGutterRange.addEventListener('input', (e) => {
+            updateGutterUI(e.target.value);
+            clearActivePresetHighlight();
+            generateImposedPdf();
+        });
+
+        dom.centerGutter.addEventListener('input', (e) => {
+            updateGutterUI(e.target.value);
+            clearActivePresetHighlight();
+            generateImposedPdf();
+        });
+
+        // Sinkronisasi Slider & Angka Zoom Konten
+        function updateZoomUI(val) {
+            const num = Math.max(90, Math.min(140, parseInt(val, 10) || 100));
+            dom.contentZoom.value = num;
+            dom.contentZoomRange.value = num;
+        }
+
+        dom.contentZoomRange.addEventListener('input', (e) => {
+            updateZoomUI(e.target.value);
+            generateImposedPdf();
+        });
+
+        dom.contentZoom.addEventListener('input', (e) => {
+            updateZoomUI(e.target.value);
+            generateImposedPdf();
+        });
+
+        dom.btnResetZoom.addEventListener('click', () => {
+            updateZoomUI(100);
+            generateImposedPdf();
+        });
+
+        // Preset Cepat Margin
+        function clearActivePresetHighlight() {
+            dom.presetBtns.forEach(btn => {
+                btn.className = 'preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold text-left hover:bg-slate-50 transition-colors cursor-pointer';
+            });
+        }
+
+        dom.presetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                clearActivePresetHighlight();
+                btn.className = 'preset-btn px-2.5 py-1.5 rounded-lg border border-indigo-600 bg-indigo-50 text-indigo-700 text-[11px] font-semibold text-left hover:bg-indigo-100 transition-colors cursor-pointer';
+
+                const preset = btn.dataset.preset;
+                if (preset === 'borderless') {
+                    dom.marginTop.value = 0;
+                    dom.marginBottom.value = 0;
+                    dom.marginLeft.value = 0;
+                    dom.marginRight.value = 0;
+                    updateGutterUI(0);
+                } else if (preset === 'center-only') {
+                    dom.marginTop.value = 0;
+                    dom.marginBottom.value = 0;
+                    dom.marginLeft.value = 0;
+                    dom.marginRight.value = 0;
+                    updateGutterUI(8); // 4 mm kiri + 4 mm kanan garis potong tengah
+                } else if (preset === 'symmetric-5') {
+                    dom.linkOuterMargins.checked = true;
+                    dom.marginTop.value = 5;
+                    dom.marginBottom.value = 5;
+                    dom.marginLeft.value = 5;
+                    dom.marginRight.value = 5;
+                    updateGutterUI(10); // 5 mm kiri + 5 mm kanan agar sama dengan margin luar 5 mm
+                } else if (preset === 'printer-comp') {
+                    dom.linkOuterMargins.checked = true;
+                    dom.marginTop.value = 5;
+                    dom.marginBottom.value = 5;
+                    dom.marginLeft.value = 5;
+                    dom.marginRight.value = 5;
+                    updateGutterUI(0); // 0 mm di tengah karena printer sudah memberi ~5 mm di tepi luar
+                }
+                generateImposedPdf();
+            });
         });
 
         // Navigasi lembar pratinjau
