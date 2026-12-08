@@ -759,6 +759,14 @@
             return pairs;
         }
 
+        let generateDebounceTimer = null;
+        function scheduleGenerateImposedPdf(delay = 120) {
+            clearTimeout(generateDebounceTimer);
+            generateDebounceTimer = setTimeout(() => {
+                generateImposedPdf();
+            }, delay);
+        }
+
         /**
          * INTI ALGORITMA: Menggabungkan 2 halaman PDF sumber ke 1 lembar target secara presisi
          */
@@ -856,26 +864,12 @@
                         const drawX = targetX + (targetW - drawnW) / 2;
                         const drawY = targetY + (targetH - drawnH) / 2;
 
-                        // Gunakan clipping path agar konten yang di-zoom tidak meluber melewati margin/gutter slot
-                        outPage.pushOperators(
-                            PDFLib.pushGraphicsState(),
-                            PDFLib.moveTo(targetX, targetY),
-                            PDFLib.lineTo(targetX + targetW, targetY),
-                            PDFLib.lineTo(targetX + targetW, targetY + targetH),
-                            PDFLib.lineTo(targetX, targetY + targetH),
-                            PDFLib.closePath(),
-                            PDFLib.clip(),
-                            PDFLib.endPath()
-                        );
-
                         outPage.drawPage(embeddedPage, {
                             x: drawX,
                             y: drawY,
                             width: drawnW,
                             height: drawnH
                         });
-
-                        outPage.pushOperators(PDFLib.popGraphicsState());
 
                         return `Hal. ${pageInfo.globalPageNum} (${pageInfo.fileName})`;
                     };
@@ -1239,7 +1233,7 @@
                     });
                 }
                 clearActivePresetHighlight();
-                generateImposedPdf();
+                scheduleGenerateImposedPdf();
             });
         });
 
@@ -1255,13 +1249,13 @@
         dom.centerGutterRange.addEventListener('input', (e) => {
             updateGutterUI(e.target.value);
             clearActivePresetHighlight();
-            generateImposedPdf();
+            scheduleGenerateImposedPdf();
         });
 
         dom.centerGutter.addEventListener('input', (e) => {
             updateGutterUI(e.target.value);
             clearActivePresetHighlight();
-            generateImposedPdf();
+            scheduleGenerateImposedPdf();
         });
 
         // Sinkronisasi Slider & Angka Zoom Konten
@@ -1273,12 +1267,12 @@
 
         dom.contentZoomRange.addEventListener('input', (e) => {
             updateZoomUI(e.target.value);
-            generateImposedPdf();
+            scheduleGenerateImposedPdf();
         });
 
         dom.contentZoom.addEventListener('input', (e) => {
             updateZoomUI(e.target.value);
-            generateImposedPdf();
+            scheduleGenerateImposedPdf();
         });
 
         dom.btnResetZoom.addEventListener('click', () => {
