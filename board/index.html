@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Papan Tulis Kelas Virtual</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+      body {
+        height: 100vh; width: 100vw; overflow: hidden;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        /* Latar dinding kelas hangat */
+        background: linear-gradient(180deg, #e8e4d9 0%, #dcd6c8 100%);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 18px 24px 36px 24px;
+      }
+
+      /* Panel Kontrol Guru di Atas */
+      #top-bar {
+        position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+        background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(6px);
+        padding: 8px 16px; border-radius: 99px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+        display: flex; gap: 10px; align-items: center; z-index: 20; font-size: 13px;
+        flex-wrap: wrap; justify-content: center;
+      }
+      .pill-btn {
+        padding: 6px 12px; border-radius: 99px; border: 1px solid #cbd5e1;
+        background: #fff; cursor: pointer; font-weight: 600; transition: 0.15s;
+      }
+      .pill-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+      .pill-btn.unlock { background: #16a34a; color: #fff; border-color: #16a34a; }
+      .pill-btn.lock { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+      /* Bingkai Aluminium Papan Tulis */
+      #whiteboard-frame {
+        position: relative; width: 100%; height: 100%;
+        border: 14px solid #cbd5e1;
+        border-image: linear-gradient(145deg, #e2e8f0, #94a3b8, #cbd5e1) 1;
+        box-shadow: 0 12px 35px rgba(0,0,0,0.22), inset 0 0 15px rgba(0,0,0,0.06);
+        background: #ffffff;
+        overflow: hidden;
+      }
+
+      /* Efek kilau lampu kelas di permukaan papan */
+      #whiteboard-gloss {
+        position: absolute; inset: 0; pointer-events: none; z-index: 5;
+        background: radial-gradient(ellipse at 25% 15%, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 45%),
+                    radial-gradient(ellipse at 78% 12%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 40%);
+      }
+
+      canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+      /* Rak Spidol & Penghapus di Bawah Papan */
+      #marker-tray {
+        position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+        height: 36px; padding: 0 28px;
+        background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 60%, #64748b 100%);
+        border-radius: 4px 4px 10px 10px;
+        box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        display: flex; align-items: flex-end; gap: 18px; z-index: 20;
+      }
+
+      /* Visual Spidol Fisik */
+      .marker {
+        width: 54px; height: 16px; border-radius: 3px 8px 8px 3px;
+        background: #f8fafc; border: 1px solid #cbd5e1;
+        display: flex; align-items: center; cursor: pointer;
+        transform: translateY(-4px); transition: transform 0.15s;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+      }
+      .marker::before {
+        content: ''; width: 16px; height: 100%; border-radius: 3px 0 0 3px;
+        background: var(--ink);
+      }
+      .marker::after {
+        content: ''; width: 8px; height: 8px; margin-left: auto; margin-right: -4px;
+        border-radius: 0 4px 4px 0; background: var(--ink);
+      }
+      .marker.active { transform: translateY(-12px) scale(1.08); box-shadow: 0 6px 10px rgba(0,0,0,0.3); }
+
+      /* Visual Penghapus Papan Tulis Fisik */
+      .eraser-tool {
+        width: 68px; height: 22px; border-radius: 4px;
+        background: linear-gradient(180deg, #334155 0%, #1e293b 70%, #94a3b8 70%, #cbd5e1 100%);
+        cursor: pointer; transform: translateY(-4px); transition: transform 0.15s;
+        box-shadow: 0 3px 5px rgba(0,0,0,0.3);
+        display: flex; align-items: center; justify-content: center;
+        color: #f8fafc; font-size: 10px; font-weight: bold; padding-bottom: 5px;
+      }
+      .eraser-tool.active { transform: translateY(-12px) scale(1.08); outline: 2px solid #2563eb; }
+
+      /* Kursor Penghapus Custom */
+      .cursor-eraser {
+        cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><rect x="2" y="2" width="32" height="32" rx="6" fill="rgba(226,232,240,0.85)" stroke="%23334155" stroke-width="2"/></svg>') 18 18, auto !important;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Kontrol Atas -->
+    <div id="top-bar">
+      <button id="btn-draw" class="pill-btn active">✏️ Tulis Bebas</button>
+      <button id="btn-ocr" class="pill-btn">🔤 Tulis → Huruf Rapi</button>
+      <button id="btn-clear" class="pill-btn">🧹 Bersihkan Papan</button>
+      <span style="color:#cbd5e1">|</span>
+      <button id="btn-perm" class="pill-btn lock" style="display:none;">🔒 Siswa: Lihat Saja</button>
+      <button id="btn-copy-link" class="pill-btn" style="display:none;">🔗 Salin Link Siswa</button>
+      <span id="status" style="color:#475569; font-weight:500;">Zoom: 100%</span>
+    </div>
+
+    <!-- Papan Tulis Kelas -->
+    <div id="whiteboard-frame">
+      <div id="whiteboard-gloss"></div>
+      <canvas id="board"></canvas>
+    </div>
+
+    <!-- Rak Spidol & Penghapus -->
+    <div id="marker-tray">
+      <div class="marker active" style="--ink: #1e293b;" data-color="#1e293b" title="Spidol Hitam"></div>
+      <div class="marker" style="--ink: #dc2626;" data-color="#dc2626" title="Spidol Merah"></div>
+      <div class="marker" style="--ink: #2563eb;" data-color="#2563eb" title="Spidol Biru"></div>
+      <div class="marker" style="--ink: #16a34a;" data-color="#16a34a" title="Spidol Hijau"></div>
+      <div id="btn-eraser" class="eraser-tool" title="Penghapus Papan">HAPUS</div>
+    </div>
+
+    <script type="module">
+      import { getStroke } from 'https://esm.sh/perfect-freehand@1.2.2';
+      import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+      import { getDatabase, ref, push, onChildAdded, onValue, set, remove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+      // Konfigurasi Firebase Papan Tulis Kelas
+      const firebaseConfig = {
+        apiKey: "AIzaSyAnJHlb4ydHyRcxka4nSxY18VcEVmJVIMg",
+        authDomain: "papan-tulis-kelas.firebaseapp.com",
+        databaseURL: "https://papan-tulis-kelas-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "papan-tulis-kelas",
+        storageBucket: "papan-tulis-kelas.firebasestorage.app",
+        messagingSenderId: "839839731055",
+        appId: "1:839839731055:web:e94fac24e0bcc58975ec9a",
+        measurementId: "G-S34N5LYE6T"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+
+      // Cek Peran: Guru atau Siswa dari URL (?room=kelas1&role=guru)
+      const params = new URLSearchParams(window.location.search);
+      const roomId = params.get('room') || 'kelas-utama';
+      const isTeacher = params.get('role') === 'guru' || !params.has('room');
+      let allowStudentWrite = false;
+
+      const canvas = document.getElementById('board');
+      const ctx = canvas.getContext('2d');
+      const statusEl = document.getElementById('status');
+      const btnPerm = document.getElementById('btn-perm');
+      const btnCopyLink = document.getElementById('btn-copy-link');
+
+      // Tampilkan tombol khusus Guru
+      if (isTeacher) {
+        btnPerm.style.display = 'inline-block';
+        btnCopyLink.style.display = 'inline-block';
+      }
+
+      let actions = [];
+      let currentPoints = [];
+      let isDrawing = false;
+      let isPanning = false;
+      let startPan = { x: 0, y: 0 };
+
+      let zoom = 1;
+      let panX = 0;
+      let panY = 0;
+
+      let currentColor = '#1e293b';
+      let tool = 'draw'; // 'draw', 'ocr', 'eraser'
+      let ocrTimer = null;
+      let pendingOcrActions = [];
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        render();
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function toWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left - panX) / zoom,
+          y: (clientY - rect.top - panY) / zoom
+        };
+      }
+
+      function getSvgPathFromStroke(stroke) {
+        if (!stroke.length) return '';
+        const d = stroke.reduce(
+          (acc, [x0, y0], i, arr) => {
+            const [x1, y1] = arr[(i + 1) % arr.length];
+            acc.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+            return acc;
+          },
+          ['M', ...stroke[0], 'Q']
+        );
+        d.push('Z');
+        return d.join(' ');
+      }
+
+      // Menggambar satu objek aksi ke kanvas
+      function drawAction(targetCtx, act) {
+        if (act.type === 'stroke') {
+          targetCtx.globalCompositeOperation = 'source-over';
+          const outline = getStroke(act.points, { size: 6, thinning: 0.5, smoothing: 0.5, streamline: 0.5 });
+          const path = new Path2D(getSvgPathFromStroke(outline));
+          targetCtx.fillStyle = act.color;
+          targetCtx.fill(path);
+        } else if (act.type === 'eraser') {
+          targetCtx.globalCompositeOperation = 'destination-out';
+          const outline = getStroke(act.points, { size: 32, thinning: 0, smoothing: 0.5 });
+          const path = new Path2D(getSvgPathFromStroke(outline));
+          targetCtx.fillStyle = 'rgba(0,0,0,1)';
+          targetCtx.fill(path);
+          targetCtx.globalCompositeOperation = 'source-over';
+        } else if (act.type === 'text') {
+          targetCtx.globalCompositeOperation = 'source-over';
+          targetCtx.font = `bold ${act.fontSize}px 'Segoe UI', sans-serif`;
+          targetCtx.fillStyle = act.color;
+          targetCtx.textBaseline = 'top';
+          targetCtx.fillText(act.text, act.x, act.y);
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(panX, panY);
+        ctx.scale(zoom, zoom);
+
+        for (const act of actions) {
+          drawAction(ctx, act);
+        }
+
+        if (currentPoints.length > 0) {
+          drawAction(ctx, {
+            type: tool === 'eraser' ? 'eraser' : 'stroke',
+            points: currentPoints,
+            color: currentColor
+          });
+        }
+
+        ctx.restore();
+      }
+
+      function canWrite() {
+        return isTeacher || allowStudentWrite;
+      }
+
+      function updatePermissionUI() {
+        const tray = document.getElementById('marker-tray');
+        if (canWrite()) {
+          tray.style.opacity = '1';
+          tray.style.pointerEvents = 'auto';
+          canvas.style.cursor = tool === 'eraser' ? '' : 'crosshair';
+        } else {
+          tray.style.opacity = '0.35';
+          tray.style.pointerEvents = 'none';
+          canvas.style.cursor = 'grab';
+        }
+      }
+
+      function broadcastAction(act) {
+        push(ref(db, `rooms/${roomId}/actions`), act);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button === 1 || e.altKey || !canWrite()) {
+          isPanning = true;
+          startPan = { x: e.clientX - panX, y: e.clientY - panY };
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        isDrawing = true;
+        clearTimeout(ocrTimer);
+        const pt = toWorld(e.clientX, e.clientY);
+        currentPoints = [[pt.x, pt.y, e.pressure || 0.5]];
+        render();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (isPanning) {
+          panX = e.clientX - startPan.x;
+          panY = e.clientY - startPan.y;
+          render();
+          return;
+        }
+
+        if (!isDrawing) return;
+        const pt = toWorld(e.clientX, e.clientY);
+        currentPoints.push([pt.x, pt.y, e.pressure || 0.5]);
+        render();
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        if (isPanning) {
+          isPanning = false;
+          updatePermissionUI();
+          return;
+        }
+
+        if (!isDrawing) return;
+        isDrawing = false;
+
+        const newAct = {
+          localId: Date.now() + Math.random(),
+          type: tool === 'eraser' ? 'eraser' : 'stroke',
+          points: currentPoints,
+          color: currentColor
+        };
+        currentPoints = [];
+
+        if (tool === 'ocr') {
+          actions.push(newAct);
+          pendingOcrActions.push(newAct);
+          render();
+          statusEl.textContent = 'Mendeteksi huruf...';
+          ocrTimer = setTimeout(processOCR, 1000);
+        } else {
+          broadcastAction(newAct);
+        }
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+        const newZoom = Math.min(Math.max(zoom * zoomFactor, 0.25), 5);
+
+        panX = mouseX - ((mouseX - panX) / zoom) * newZoom;
+        panY = mouseY - ((mouseY - panY) / zoom) * newZoom;
+        zoom = newZoom;
+
+        statusEl.textContent = `Zoom: ${Math.round(zoom * 100)}%`;
+        render();
+      }, { passive: false });
+
+      async function processOCR() {
+        if (pendingOcrActions.length === 0) return;
+        const toProcess = [...pendingOcrActions];
+        pendingOcrActions = [];
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        toProcess.forEach(s => s.points.forEach(([x, y]) => {
+          if (x < minX) minX = x; if (y < minY) minY = y;
+          if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+        }));
+
+        const pad = 20;
+        const width = Math.max(maxX - minX + pad * 2, 50);
+        const height = Math.max(maxY - minY + pad * 2, 50);
+
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = width; offCanvas.height = height;
+        const offCtx = offCanvas.getContext('2d');
+        offCtx.fillStyle = 'white';
+        offCtx.fillRect(0, 0, width, height);
+
+        toProcess.forEach(s => {
+          const shifted = s.points.map(([x, y, p]) => [x - minX + pad, y - minY + pad, p]);
+          const outline = getStroke(shifted, { size: 8 });
+          const path = new Path2D(getSvgPathFromStroke(outline));
+          offCtx.fillStyle = 'black';
+          offCtx.fill(path);
+        });
+
+        try {
+          const { data: { text } } = await window.Tesseract.recognize(offCanvas, 'eng');
+          const cleanText = text.replace(/[^a-zA-Z0-9+\-=?.!,]/g, '').trim();
+
+          const ids = new Set(toProcess.map(s => s.localId));
+          actions = actions.filter(a => !ids.has(a.localId));
+
+          if (cleanText) {
+            broadcastAction({
+              type: 'text',
+              text: cleanText,
+              x: minX,
+              y: minY,
+              fontSize: Math.max(Math.round(maxY - minY), 26),
+              color: toProcess[0].color
+            });
+          } else {
+            toProcess.forEach(s => broadcastAction(s));
+          }
+        } catch (err) {
+          console.error(err);
+        } finally {
+          render();
+          statusEl.textContent = `Zoom: ${Math.round(zoom * 100)}%`;
+        }
+      }
+
+      // Sinkronisasi Real-Time Firebase
+      const actionsRef = ref(db, `rooms/${roomId}/actions`);
+      const permRef = ref(db, `rooms/${roomId}/allowStudentWrite`);
+
+      onChildAdded(actionsRef, (snapshot) => {
+        actions.push(snapshot.val());
+        render();
+      });
+
+      onValue(actionsRef, (snapshot) => {
+        if (!snapshot.exists()) {
+          actions = [];
+          render();
+        }
+      });
+
+      onValue(permRef, (snapshot) => {
+        allowStudentWrite = Boolean(snapshot.val());
+        if (isTeacher) {
+          btnPerm.textContent = allowStudentWrite ? '✍️ Siswa: Boleh Menulis' : '🔒 Siswa: Lihat Saja';
+          btnPerm.className = allowStudentWrite ? 'pill-btn unlock' : 'pill-btn lock';
+        } else {
+          statusEl.textContent = allowStudentWrite ? '✍️ Giliranmu Menulis' : '👀 Mode Menyimak';
+        }
+        updatePermissionUI();
+      });
+
+      btnPerm.addEventListener('click', () => {
+        set(permRef, !allowStudentWrite);
+      });
+
+      // Kontrol Rak Spidol & Penghapus
+      const markers = document.querySelectorAll('.marker');
+      const btnEraser = document.getElementById('btn-eraser');
+
+      markers.forEach(m => {
+        m.addEventListener('click', () => {
+          markers.forEach(el => el.classList.remove('active'));
+          btnEraser.classList.remove('active');
+          m.classList.add('active');
+          currentColor = m.dataset.color;
+          if (tool === 'eraser') tool = 'draw';
+          canvas.classList.remove('cursor-eraser');
+        });
+      });
+
+      btnEraser.addEventListener('click', () => {
+        markers.forEach(el => el.classList.remove('active'));
+        btnEraser.classList.add('active');
+        tool = 'eraser';
+        document.getElementById('btn-draw').classList.remove('active');
+        document.getElementById('btn-ocr').classList.remove('active');
+        canvas.classList.add('cursor-eraser');
+      });
+
+      document.getElementById('btn-draw').addEventListener('click', (e) => {
+        tool = 'draw';
+        e.target.classList.add('active');
+        document.getElementById('btn-ocr').classList.remove('active');
+        btnEraser.classList.remove('active');
+        canvas.classList.remove('cursor-eraser');
+      });
+
+      document.getElementById('btn-ocr').addEventListener('click', (e) => {
+        tool = 'ocr';
+        e.target.classList.add('active');
+        document.getElementById('btn-draw').classList.remove('active');
+        btnEraser.classList.remove('active');
+        canvas.classList.remove('cursor-eraser');
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        if (!canWrite()) return;
+        remove(ref(db, `rooms/${roomId}/actions`));
+      });
+
+      btnCopyLink.addEventListener('click', () => {
+        const baseUrl = window.location.href.split('?')[0];
+        const studentUrl = `${baseUrl}?room=${roomId}`;
+        navigator.clipboard.writeText(studentUrl);
+        alert('Link untuk Siswa disalin!\nBagikan di chat Google Meet:\n' + studentUrl);
+      });
+
+      updatePermissionUI();
+    </script>
+  </body>
+</html>
