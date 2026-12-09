@@ -10,7 +10,6 @@
       body {
         height: 100vh; width: 100vw; overflow: hidden;
         font-family: 'Segoe UI', system-ui, sans-serif;
-        /* Latar dinding kelas hangat */
         background: linear-gradient(180deg, #e8e4d9 0%, #dcd6c8 100%);
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         padding: 18px 24px 36px 24px;
@@ -29,9 +28,20 @@
         padding: 6px 12px; border-radius: 99px; border: 1px solid #cbd5e1;
         background: #fff; cursor: pointer; font-weight: 600; transition: 0.15s;
       }
+      .pill-btn:hover { background: #f1f5f9; }
       .pill-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
       .pill-btn.unlock { background: #16a34a; color: #fff; border-color: #16a34a; }
       .pill-btn.lock { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+      /* Notifikasi Toast Kustom (Pengganti Alert Bawaan) */
+      #toast {
+        position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-10px);
+        background: #1e293b; color: #fff; padding: 10px 20px; border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.2); font-size: 13px; font-weight: 500;
+        opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 50;
+        text-align: center; line-height: 1.4;
+      }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
       /* Bingkai Aluminium Papan Tulis */
       #whiteboard-frame {
@@ -43,14 +53,14 @@
         overflow: hidden;
       }
 
-      /* Efek kilau lampu kelas di permukaan papan */
+      /* Efek kilau lampu kelas */
       #whiteboard-gloss {
         position: absolute; inset: 0; pointer-events: none; z-index: 5;
         background: radial-gradient(ellipse at 25% 15%, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0) 45%),
                     radial-gradient(ellipse at 78% 12%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 40%);
       }
 
-      canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+      canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 
       /* Rak Spidol & Penghapus di Bawah Papan */
       #marker-tray {
@@ -62,7 +72,6 @@
         display: flex; align-items: flex-end; gap: 18px; z-index: 20;
       }
 
-      /* Visual Spidol Fisik */
       .marker {
         width: 54px; height: 16px; border-radius: 3px 8px 8px 3px;
         background: #f8fafc; border: 1px solid #cbd5e1;
@@ -80,7 +89,6 @@
       }
       .marker.active { transform: translateY(-12px) scale(1.08); box-shadow: 0 6px 10px rgba(0,0,0,0.3); }
 
-      /* Visual Penghapus Papan Tulis Fisik */
       .eraser-tool {
         width: 68px; height: 22px; border-radius: 4px;
         background: linear-gradient(180deg, #334155 0%, #1e293b 70%, #94a3b8 70%, #cbd5e1 100%);
@@ -91,14 +99,12 @@
       }
       .eraser-tool.active { transform: translateY(-12px) scale(1.08); outline: 2px solid #2563eb; }
 
-      /* Kursor Penghapus Custom */
       .cursor-eraser {
         cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><rect x="2" y="2" width="32" height="32" rx="6" fill="rgba(226,232,240,0.85)" stroke="%23334155" stroke-width="2"/></svg>') 18 18, auto !important;
       }
     </style>
   </head>
   <body>
-    <!-- Kontrol Atas -->
     <div id="top-bar">
       <button id="btn-draw" class="pill-btn active">✏️ Tulis Bebas</button>
       <button id="btn-ocr" class="pill-btn">🔤 Tulis → Huruf Rapi</button>
@@ -109,13 +115,13 @@
       <span id="status" style="color:#475569; font-weight:500;">Zoom: 100%</span>
     </div>
 
-    <!-- Papan Tulis Kelas -->
+    <div id="toast"></div>
+
     <div id="whiteboard-frame">
       <div id="whiteboard-gloss"></div>
       <canvas id="board"></canvas>
     </div>
 
-    <!-- Rak Spidol & Penghapus -->
     <div id="marker-tray">
       <div class="marker active" style="--ink: #1e293b;" data-color="#1e293b" title="Spidol Hitam"></div>
       <div class="marker" style="--ink: #dc2626;" data-color="#dc2626" title="Spidol Merah"></div>
@@ -129,7 +135,6 @@
       import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
       import { getDatabase, ref, push, onChildAdded, onValue, set, remove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
-      // Konfigurasi Firebase Papan Tulis Kelas
       const firebaseConfig = {
         apiKey: "AIzaSyAnJHlb4ydHyRcxka4nSxY18VcEVmJVIMg",
         authDomain: "papan-tulis-kelas.firebaseapp.com",
@@ -144,7 +149,6 @@
       const app = initializeApp(firebaseConfig);
       const db = getDatabase(app);
 
-      // Cek Peran: Guru atau Siswa dari URL (?room=kelas1&role=guru)
       const params = new URLSearchParams(window.location.search);
       const roomId = params.get('room') || 'kelas-utama';
       const isTeacher = params.get('role') === 'guru' || !params.has('room');
@@ -155,8 +159,16 @@
       const statusEl = document.getElementById('status');
       const btnPerm = document.getElementById('btn-perm');
       const btnCopyLink = document.getElementById('btn-copy-link');
+      const toastEl = document.getElementById('toast');
 
-      // Tampilkan tombol khusus Guru
+      function showToast(msg, isError = false) {
+        toastEl.innerHTML = msg;
+        toastEl.style.background = isError ? '#dc2626' : '#1e293b';
+        toastEl.classList.add('show');
+        clearTimeout(toastEl._timer);
+        toastEl._timer = setTimeout(() => toastEl.classList.remove('show'), 3500);
+      }
+
       if (isTeacher) {
         btnPerm.style.display = 'inline-block';
         btnCopyLink.style.display = 'inline-block';
@@ -173,7 +185,7 @@
       let panY = 0;
 
       let currentColor = '#1e293b';
-      let tool = 'draw'; // 'draw', 'ocr', 'eraser'
+      let tool = 'draw';
       let ocrTimer = null;
       let pendingOcrActions = [];
 
@@ -208,7 +220,6 @@
         return d.join(' ');
       }
 
-      // Menggambar satu objek aksi ke kanvas
       function drawAction(targetCtx, act) {
         if (act.type === 'stroke') {
           targetCtx.globalCompositeOperation = 'source-over';
@@ -271,7 +282,10 @@
       }
 
       function broadcastAction(act) {
-        push(ref(db, `rooms/${roomId}/actions`), act);
+        push(ref(db, `rooms/${roomId}/actions`), act).catch((err) => {
+          showToast('⚠️ Gagal sinkron ke siswa! Pastikan Rules Firebase sudah di-Publish ke true.', true);
+          console.error(err);
+        });
       }
 
       canvas.addEventListener('pointerdown', (e) => {
@@ -411,6 +425,8 @@
       onChildAdded(actionsRef, (snapshot) => {
         actions.push(snapshot.val());
         render();
+      }, (err) => {
+        showToast('⚠️ Koneksi database terblokir. Cek tab Rules di Firebase!', true);
       });
 
       onValue(actionsRef, (snapshot) => {
@@ -427,12 +443,17 @@
           btnPerm.className = allowStudentWrite ? 'pill-btn unlock' : 'pill-btn lock';
         } else {
           statusEl.textContent = allowStudentWrite ? '✍️ Giliranmu Menulis' : '👀 Mode Menyimak';
+          showToast(allowStudentWrite ? '✍️ Guru mengizinkanmu menulis di papan!' : '🔒 Guru mengunci papan (Mode Menyimak)');
         }
         updatePermissionUI();
       });
 
       btnPerm.addEventListener('click', () => {
-        set(permRef, !allowStudentWrite);
+        set(permRef, !allowStudentWrite).then(() => {
+          showToast(!allowStudentWrite ? '✅ Siswa sekarang boleh ikut menulis' : '🔒 Papan dikunci (Siswa hanya melihat)');
+        }).catch(() => {
+          showToast('⚠️ Gagal mengubah izin. Cek Rules Firebase!', true);
+        });
       });
 
       // Kontrol Rak Spidol & Penghapus
@@ -478,13 +499,14 @@
       document.getElementById('btn-clear').addEventListener('click', () => {
         if (!canWrite()) return;
         remove(ref(db, `rooms/${roomId}/actions`));
+        showToast('🧹 Papan tulis dibersihkan');
       });
 
       btnCopyLink.addEventListener('click', () => {
         const baseUrl = window.location.href.split('?')[0];
         const studentUrl = `${baseUrl}?room=${roomId}`;
         navigator.clipboard.writeText(studentUrl);
-        alert('Link untuk Siswa disalin!\nBagikan di chat Google Meet:\n' + studentUrl);
+        showToast(`✅ Link siswa berhasil disalin!<br><span style="font-size:11px; color:#93c5fd;">${studentUrl}</span>`);
       });
 
       updatePermissionUI();
