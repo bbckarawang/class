@@ -64,6 +64,27 @@
 
       canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 
+      /* Kotak Input Teks (Text Box) Mengambang */
+      #floating-textbox {
+        position: absolute;
+        display: none;
+        z-index: 15;
+        background: rgba(255, 255, 255, 0.92);
+        border: 2px dashed #2563eb;
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-weight: bold;
+        line-height: 1.25;
+        outline: none;
+        resize: both;
+        min-width: 140px;
+        min-height: 44px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
       /* Rak Spidol & Penghapus di Bawah Papan */
       #marker-tray {
         position: fixed; bottom: 6px; left: 50%; transform: translateX(-50%);
@@ -111,6 +132,7 @@
     <div id="top-bar">
       <!-- Alat Tulis -->
       <button id="btn-draw" class="pill-btn active" title="Tulis Bebas">✏️ Tulis</button>
+      <button id="btn-text" class="pill-btn" title="Ketik teks di papan tulis">⌨️ Ketik</button>
       <button id="btn-ocr" class="pill-btn" title="Otomatis ubah tulisan tangan jadi huruf rapi">🔤 Huruf Rapi</button>
       <button id="btn-laser" class="pill-btn" title="Senter penunjuk merah untuk menjelaskan">🔴 Laser</button>
       <button id="btn-undo" class="pill-btn" title="Batalkan coretan terakhir">↩️ Undo</button>
@@ -137,6 +159,7 @@
 
     <div id="whiteboard-frame">
       <div id="whiteboard-gloss"></div>
+      <textarea id="floating-textbox" placeholder="Ketik di sini... (Enter = selesai, Shift+Enter = baris baru)"></textarea>
       <canvas id="board"></canvas>
     </div>
 
@@ -178,6 +201,7 @@
       const btnPerm = document.getElementById('btn-perm');
       const btnCopyLink = document.getElementById('btn-copy-link');
       const toastEl = document.getElementById('toast');
+      const textBoxEl = document.getElementById('floating-textbox');
 
       function showToast(msg, isError = false) {
         toastEl.innerHTML = msg;
@@ -195,6 +219,7 @@
 
       const BOARD_WIDTH = 1600;
       const BOARD_HEIGHT = 900;
+      const DEFAULT_FONT_SIZE = 32;
 
       let actions = []; // { key, data }
       let currentPoints = [];
@@ -212,10 +237,11 @@
       let panY = 0;
 
       let currentColor = '#1e293b';
-      let tool = 'draw'; // 'draw', 'ocr', 'eraser', 'laser'
+      let tool = 'draw'; // 'draw', 'text', 'ocr', 'eraser', 'laser'
       let gridMode = 0; // 0: polos, 1: bergaris, 2: kotak matematika
       let laserPoint = null;
       let lastLaserSent = 0;
+      let activeTextWorldPos = null;
 
       let ocrTimer = null;
       let pendingOcrActions = [];
@@ -230,6 +256,7 @@
       }
 
       function fitBoardToScreen() {
+        if (activeTextWorldPos) commitTextBox();
         const rect = canvas.parentElement.getBoundingClientRect();
         canvas.width = rect.width;
         canvas.height = rect.height;
@@ -247,6 +274,7 @@
       fitBoardToScreen();
 
       function applyZoomAt(newZoom, centerX, centerY) {
+        if (activeTextWorldPos) commitTextBox();
         newZoom = Math.min(Math.max(newZoom, 0.25), 5);
         panX = centerX - ((centerX - panX) / zoom) * newZoom;
         panY = centerY - ((centerY - panY) / zoom) * newZoom;
@@ -260,6 +288,13 @@
         return {
           x: (clientX - rect.left - panX) / zoom,
           y: (clientY - rect.top - panY) / zoom
+        };
+      }
+
+      function toScreen(worldX, worldY) {
+        return {
+          x: worldX * zoom + panX,
+          y: worldY * zoom + panY
         };
       }
 
@@ -285,7 +320,6 @@
         const step = 50;
 
         if (gridMode === 1) {
-          // Papan Bergaris
           for (let y = step; y < BOARD_HEIGHT; y += step) {
             targetCtx.beginPath();
             targetCtx.moveTo(0, y);
@@ -293,7 +327,6 @@
             targetCtx.stroke();
           }
         } else if (gridMode === 2) {
-          // Papan Kotak-Kotak (Grafik / Matematika)
           for (let x = step; x < BOARD_WIDTH; x += step) {
             targetCtx.beginPath();
             targetCtx.moveTo(x, 0);
@@ -326,10 +359,17 @@
           targetCtx.globalCompositeOperation = 'source-over';
         } else if (act.type === 'text') {
           targetCtx.globalCompositeOperation = 'source-over';
-          targetCtx.font = `bold ${act.fontSize}px 'Segoe UI', sans-serif`;
+          const fontSize = act.fontSize || DEFAULT_FONT_SIZE;
+          targetCtx.font = `bold ${fontSize}px 'Segoe UI', sans-serif`;
           targetCtx.fillStyle = act.color;
           targetCtx.textBaseline = 'top';
-          targetCtx.fillText(act.text, act.x, act.y);
+
+          // Mendukung teks multi-baris
+          const lines = String(act.text).split('\n');
+          const lineHeight = fontSize * 1.25;
+          lines.forEach((line, idx) => {
+            targetCtx.fillText(line, act.x, act.y + idx * lineHeight);
+          });
         }
       }
 
@@ -378,9 +418,21 @@
         return isTeacher || allowStudentWrite;
       }
 
+      function updateCanvasCursor() {
+        if (!canWrite()) {
+          canvas.style.cursor = 'grab';
+        } else if (tool === 'eraser') {
+          canvas.style.cursor = '';
+        } else if (tool === 'text') {
+          canvas.style.cursor = 'text';
+        } else {
+          canvas.style.cursor = 'crosshair';
+        }
+      }
+
       function updatePermissionUI() {
         const tray = document.getElementById('marker-tray');
-        const teacherTools = ['btn-draw', 'btn-ocr', 'btn-laser', 'btn-undo', 'btn-clear'];
+        const teacherTools = ['btn-draw', 'btn-text', 'btn-ocr', 'btn-laser', 'btn-undo', 'btn-clear'];
         if (canWrite()) {
           tray.style.opacity = '1';
           tray.style.pointerEvents = 'auto';
@@ -389,8 +441,8 @@
             el.style.opacity = '1';
             el.style.pointerEvents = 'auto';
           });
-          canvas.style.cursor = tool === 'eraser' ? '' : 'crosshair';
         } else {
+          if (activeTextWorldPos) cancelTextBox();
           tray.style.opacity = '0.35';
           tray.style.pointerEvents = 'none';
           teacherTools.forEach(id => {
@@ -398,8 +450,8 @@
             el.style.opacity = '0.4';
             el.style.pointerEvents = 'none';
           });
-          canvas.style.cursor = 'grab';
         }
+        updateCanvasCursor();
         updateStatusText();
       }
 
@@ -412,29 +464,90 @@
 
       function sendLaser(pt) {
         const now = Date.now();
-        if (now - lastLaserSent < 45) return; // Batasi 20fps agar ringan
+        if (now - lastLaserSent < 45) return;
         lastLaserSent = now;
         set(ref(db, `rooms/${roomId}/laser`), pt);
       }
 
-      // Pointer & Multi-Touch Events (Mendukung Pinch-to-Zoom 2 jari di HP Siswa!)
+      // === LOGIKA TEXT BOX (MENGETIK) ===
+      function openTextBox(worldPt) {
+        if (activeTextWorldPos) {
+          commitTextBox();
+        }
+        activeTextWorldPos = worldPt;
+        const screenPt = toScreen(worldPt.x, worldPt.y);
+
+        textBoxEl.style.left = `${screenPt.x}px`;
+        textBoxEl.style.top = `${screenPt.y}px`;
+        textBoxEl.style.fontSize = `${Math.max(14, DEFAULT_FONT_SIZE * zoom)}px`;
+        textBoxEl.style.color = currentColor;
+        textBoxEl.style.borderColor = currentColor;
+        textBoxEl.value = '';
+        textBoxEl.style.display = 'block';
+
+        setTimeout(() => textBoxEl.focus(), 10);
+      }
+
+      function commitTextBox() {
+        if (!activeTextWorldPos) return;
+        const textVal = textBoxEl.value.trim();
+        const pos = { ...activeTextWorldPos };
+
+        cancelTextBox();
+
+        if (textVal && canWrite()) {
+          broadcastAction({
+            type: 'text',
+            text: textVal,
+            x: pos.x,
+            y: pos.y,
+            fontSize: DEFAULT_FONT_SIZE,
+            color: currentColor
+          });
+        }
+      }
+
+      function cancelTextBox() {
+        activeTextWorldPos = null;
+        textBoxEl.value = '';
+        textBoxEl.style.display = 'none';
+      }
+
+      textBoxEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          commitTextBox();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelTextBox();
+        }
+      });
+
+      textBoxEl.addEventListener('blur', () => {
+        // Beri jeda singkat agar klik pada pilihan warna spidol tetap mengubah warna teks sebelum tersimpan
+        setTimeout(() => {
+          if (activeTextWorldPos && document.activeElement !== textBoxEl) {
+            commitTextBox();
+          }
+        }, 120);
+      });
+
+      // Pointer & Multi-Touch Events
       canvas.addEventListener('pointerdown', (e) => {
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-        // Jika 2 jari menyentuh layar (HP/Tablet), masuk ke mode Pinch-to-Zoom & Geser
         if (activePointers.size === 2) {
           isDrawing = false;
           currentPoints = [];
           const pts = Array.from(activePointers.values());
           initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           initialPinchZoom = zoom;
-          const midX = (pts[0].x + pts[1].x) / 2;
-          const midY = (pts[0].y + pts[1].y) / 2;
-          startPan = { x: midX - panX, y: midY - panY };
+          startPan = { x: (pts[0].x + pts[1].x) / 2 - panX, y: (pts[0].y + pts[1].y) / 2 - panY };
           return;
         }
 
         if (e.button === 1 || e.altKey || !canWrite()) {
+          if (activeTextWorldPos) commitTextBox();
           isPanning = true;
           startPan = { x: e.clientX - panX, y: e.clientY - panY };
           canvas.style.cursor = 'grabbing';
@@ -442,6 +555,11 @@
         }
 
         const pt = toWorld(e.clientX, e.clientY);
+
+        if (tool === 'text') {
+          openTextBox(pt);
+          return;
+        }
 
         if (tool === 'laser') {
           isDrawing = true;
@@ -462,7 +580,6 @@
           activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }
 
-        // Proses Pinch-to-Zoom 2 jari
         if (activePointers.size === 2 && initialPinchDist) {
           const pts = Array.from(activePointers.values());
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -540,7 +657,7 @@
       canvas.addEventListener('pointerup', handlePointerUp);
       canvas.addEventListener('pointercancel', handlePointerUp);
 
-      // Scroll Wheel Zoom (Laptop/PC untuk Guru & Siswa)
+      // Scroll Wheel Zoom
       canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const rect = canvas.getBoundingClientRect();
@@ -660,7 +777,9 @@
       const btnEraser = document.getElementById('btn-eraser');
 
       function resetModeButtons() {
+        if (activeTextWorldPos) commitTextBox();
         document.getElementById('btn-draw').classList.remove('active');
+        document.getElementById('btn-text').classList.remove('active');
         document.getElementById('btn-ocr').classList.remove('active');
         document.getElementById('btn-laser').classList.remove('laser-active');
         btnEraser.classList.remove('active');
@@ -672,11 +791,21 @@
           markers.forEach(el => el.classList.remove('active'));
           m.classList.add('active');
           currentColor = m.dataset.color;
+
+          // Jika kotak ketik sedang terbuka, langsung ganti warna teksnya
+          if (activeTextWorldPos) {
+            textBoxEl.style.color = currentColor;
+            textBoxEl.style.borderColor = currentColor;
+            textBoxEl.focus();
+            return;
+          }
+
           if (tool === 'eraser' || tool === 'laser') {
             resetModeButtons();
             tool = 'draw';
             document.getElementById('btn-draw').classList.add('active');
           }
+          updateCanvasCursor();
         });
       });
 
@@ -692,18 +821,29 @@
         resetModeButtons();
         tool = 'draw';
         e.target.classList.add('active');
+        updateCanvasCursor();
+      });
+
+      document.getElementById('btn-text').addEventListener('click', (e) => {
+        resetModeButtons();
+        tool = 'text';
+        e.target.classList.add('active');
+        updateCanvasCursor();
+        showToast('⌨️ Klik di area papan tulis untuk mulai mengetik');
       });
 
       document.getElementById('btn-ocr').addEventListener('click', (e) => {
         resetModeButtons();
         tool = 'ocr';
         e.target.classList.add('active');
+        updateCanvasCursor();
       });
 
       document.getElementById('btn-laser').addEventListener('click', (e) => {
         resetModeButtons();
         tool = 'laser';
         e.target.classList.add('laser-active');
+        updateCanvasCursor();
         showToast('🔴 Mode Laser aktif: Arahkan kursor untuk menunjuk');
       });
 
@@ -718,11 +858,12 @@
 
       document.getElementById('btn-clear').addEventListener('click', () => {
         if (!canWrite()) return;
+        if (activeTextWorldPos) cancelTextBox();
         remove(ref(db, `rooms/${roomId}/actions`));
         showToast('🧹 Papan tulis dibersihkan');
       });
 
-      // Tombol Zoom +, -, dan Pas Layar (Untuk Guru & Siswa)
+      // Tombol Zoom +, -, dan Pas Layar
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
         applyZoomAt(zoom * 1.25, canvas.width / 2, canvas.height / 2);
       });
@@ -744,6 +885,7 @@
 
       // Simpan Papan Tulis menjadi File Gambar PNG
       document.getElementById('btn-save').addEventListener('click', () => {
+        if (activeTextWorldPos) commitTextBox();
         const exportCanvas = document.createElement('canvas');
         exportCanvas.width = BOARD_WIDTH;
         exportCanvas.height = BOARD_HEIGHT;
