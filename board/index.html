@@ -64,23 +64,56 @@
 
       canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 
-      /* Kotak Input Teks (Text Box) Mengambang */
-      #floating-textbox {
+      /* Kotak Input Teks (Text Box) Mengambang + Handle Geser */
+      #floating-textbox-wrapper {
         position: absolute;
         display: none;
         z-index: 15;
-        background: rgba(255, 255, 255, 0.92);
-        border: 2px dashed #2563eb;
+        flex-direction: column;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
         border-radius: 6px;
+        background: rgba(255, 255, 255, 0.95);
+        border: 2px dashed #2563eb;
+      }
+
+      #textbox-drag-handle {
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        cursor: move;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-radius: 3px 3px 0 0;
+        touch-action: none;
+      }
+
+      #textbox-close-btn {
+        background: rgba(255,255,255,0.2);
+        border: none;
+        color: #fff;
+        font-size: 11px;
+        font-weight: bold;
+        padding: 1px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-left: 8px;
+      }
+      #textbox-close-btn:hover { background: rgba(255,255,255,0.35); }
+
+      #floating-textbox {
+        background: transparent;
+        border: none;
         padding: 4px 8px;
         font-family: 'Segoe UI', system-ui, sans-serif;
         font-weight: bold;
         line-height: 1.25;
         outline: none;
         resize: both;
-        min-width: 140px;
+        min-width: 180px;
         min-height: 44px;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
         user-select: text;
         -webkit-user-select: text;
       }
@@ -132,7 +165,7 @@
     <div id="top-bar">
       <!-- Alat Tulis -->
       <button id="btn-draw" class="pill-btn active" title="Tulis Bebas">✏️ Tulis</button>
-      <button id="btn-text" class="pill-btn" title="Ketik teks di papan tulis">⌨️ Ketik</button>
+      <button id="btn-text" class="pill-btn" title="Ketik, edit, atau geser teks di papan tulis">⌨️ Ketik</button>
       <button id="btn-ocr" class="pill-btn" title="Otomatis ubah tulisan tangan jadi huruf rapi">🔤 Huruf Rapi</button>
       <button id="btn-laser" class="pill-btn" title="Senter penunjuk merah untuk menjelaskan">🔴 Laser</button>
       <button id="btn-undo" class="pill-btn" title="Batalkan coretan terakhir">↩️ Undo</button>
@@ -159,7 +192,13 @@
 
     <div id="whiteboard-frame">
       <div id="whiteboard-gloss"></div>
-      <textarea id="floating-textbox" placeholder="Ketik di sini... (Enter = selesai, Shift+Enter = baris baru)"></textarea>
+      <div id="floating-textbox-wrapper">
+        <div id="textbox-drag-handle" title="Tahan dan seret untuk memindahkan posisi teks">
+          <span>✥ Geser Teks</span>
+          <button id="textbox-close-btn" type="button" title="Simpan & Tutup">✓ Selesai</button>
+        </div>
+        <textarea id="floating-textbox" placeholder="Ketik di sini... (Enter = selesai, Shift+Enter = baris baru)"></textarea>
+      </div>
       <canvas id="board"></canvas>
     </div>
 
@@ -174,7 +213,7 @@
     <script type="module">
       import { getStroke } from 'https://esm.sh/perfect-freehand@1.2.2';
       import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-      import { getDatabase, ref, push, onChildAdded, onChildRemoved, onValue, set, remove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+      import { getDatabase, ref, push, onChildAdded, onChildChanged, onChildRemoved, onValue, set, remove, update } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
       const firebaseConfig = {
         apiKey: "AIzaSyAnJHlb4ydHyRcxka4nSxY18VcEVmJVIMg",
@@ -201,6 +240,9 @@
       const btnPerm = document.getElementById('btn-perm');
       const btnCopyLink = document.getElementById('btn-copy-link');
       const toastEl = document.getElementById('toast');
+      const textWrapperEl = document.getElementById('floating-textbox-wrapper');
+      const textHandleEl = document.getElementById('textbox-drag-handle');
+      const textCloseBtn = document.getElementById('textbox-close-btn');
       const textBoxEl = document.getElementById('floating-textbox');
 
       function showToast(msg, isError = false) {
@@ -241,7 +283,17 @@
       let gridMode = 0; // 0: polos, 1: bergaris, 2: kotak matematika
       let laserPoint = null;
       let lastLaserSent = 0;
+
+      // State Text Box (Edit & Geser)
       let activeTextWorldPos = null;
+      let editingActionKey = null;
+      let editingFontSize = DEFAULT_FONT_SIZE;
+      let draggingTextAction = null;
+      let dragTextOffset = { x: 0, y: 0 };
+      let dragStartScreen = { x: 0, y: 0 };
+      let hasDraggedText = false;
+      let isDraggingFloatingBox = false;
+      let floatingBoxDragOffset = { x: 0, y: 0 };
 
       let ocrTimer = null;
       let pendingOcrActions = [];
@@ -343,7 +395,48 @@
         targetCtx.restore();
       }
 
-      function drawAction(targetCtx, act) {
+      function getTextBounds(act) {
+        const fontSize = act.fontSize || DEFAULT_FONT_SIZE;
+        ctx.save();
+        ctx.font = `bold ${fontSize}px 'Segoe UI', sans-serif`;
+        const lines = String(act.text).split('
+');
+        let maxW = 40;
+        lines.forEach(line => {
+          const w = ctx.measureText(line).width;
+          if (w > maxW) maxW = w;
+        });
+        ctx.restore();
+        const lineHeight = fontSize * 1.25;
+        return {
+          x: act.x,
+          y: act.y,
+          width: maxW,
+          height: lines.length * lineHeight
+        };
+      }
+
+      function findTextActionAt(worldPt) {
+        // Cari dari lapisan paling atas ke bawah
+        for (let i = actions.length - 1; i >= 0; i--) {
+          const item = actions[i];
+          if (item.data && item.data.type === 'text') {
+            const b = getTextBounds(item.data);
+            const pad = 10;
+            if (
+              worldPt.x >= b.x - pad &&
+              worldPt.x <= b.x + b.width + pad &&
+              worldPt.y >= b.y - pad &&
+              worldPt.y <= b.y + b.height + pad
+            ) {
+              return item;
+            }
+          }
+        }
+        return null;
+      }
+
+      function drawAction(targetCtx, act, isSelected = false) {
         if (act.type === 'stroke') {
           targetCtx.globalCompositeOperation = 'source-over';
           const outline = getStroke(act.points, { size: 6, thinning: 0.5, smoothing: 0.5, streamline: 0.5 });
@@ -364,12 +457,25 @@
           targetCtx.fillStyle = act.color;
           targetCtx.textBaseline = 'top';
 
-          // Mendukung teks multi-baris
-          const lines = String(act.text).split('\n');
+          const lines = String(act.text).split('
+');
           const lineHeight = fontSize * 1.25;
+          let maxW = 40;
           lines.forEach((line, idx) => {
+            const w = targetCtx.measureText(line).width;
+            if (w > maxW) maxW = w;
             targetCtx.fillText(line, act.x, act.y + idx * lineHeight);
           });
+
+          // Tampilkan bingkai tipis jika mode Ketik aktif atau teks sedang digeser
+          if (tool === 'text' || isSelected) {
+            targetCtx.save();
+            targetCtx.strokeStyle = isSelected ? '#2563eb' : 'rgba(37, 99, 235, 0.35)';
+            targetCtx.lineWidth = isSelected ? 2 : 1.2;
+            targetCtx.setLineDash([5, 4]);
+            targetCtx.strokeRect(act.x - 6, act.y - 4, maxW + 12, lines.length * lineHeight + 8);
+            targetCtx.restore();
+          }
         }
       }
 
@@ -386,7 +492,10 @@
         ctx.strokeRect(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
 
         for (const item of actions) {
-          drawAction(ctx, item.data);
+          // Sembunyikan teks asli di kanvas saat sedang diedit dalam kotak mengambang
+          if (editingActionKey && item.key === editingActionKey) continue;
+          const isBeingDragged = draggingTextAction && draggingTextAction.key === item.key;
+          drawAction(ctx, item.data, isBeingDragged);
         }
 
         if (currentPoints.length > 0) {
@@ -418,13 +527,13 @@
         return isTeacher || allowStudentWrite;
       }
 
-      function updateCanvasCursor() {
+      function updateCanvasCursor(hoverText = false) {
         if (!canWrite()) {
           canvas.style.cursor = 'grab';
         } else if (tool === 'eraser') {
           canvas.style.cursor = '';
         } else if (tool === 'text') {
-          canvas.style.cursor = 'text';
+          canvas.style.cursor = hoverText ? 'move' : 'text';
         } else {
           canvas.style.cursor = 'crosshair';
         }
@@ -469,49 +578,135 @@
         set(ref(db, `rooms/${roomId}/laser`), pt);
       }
 
-      // === LOGIKA TEXT BOX (MENGETIK) ===
-      function openTextBox(worldPt) {
+      // === LOGIKA TEXT BOX (BUAT BARU, EDIT & GESER) ===
+      function openTextBox(worldPt, existingItem = null) {
         if (activeTextWorldPos) {
           commitTextBox();
         }
-        activeTextWorldPos = worldPt;
-        const screenPt = toScreen(worldPt.x, worldPt.y);
 
-        textBoxEl.style.left = `${screenPt.x}px`;
-        textBoxEl.style.top = `${screenPt.y}px`;
-        textBoxEl.style.fontSize = `${Math.max(14, DEFAULT_FONT_SIZE * zoom)}px`;
+        if (existingItem) {
+          editingActionKey = existingItem.key;
+          activeTextWorldPos = { x: existingItem.data.x, y: existingItem.data.y };
+          editingFontSize = existingItem.data.fontSize || DEFAULT_FONT_SIZE;
+          currentColor = existingItem.data.color || currentColor;
+          textBoxEl.value = existingItem.data.text || '';
+
+          // Sinkronkan warna spidol aktif dengan warna teks yang sedang diedit
+          document.querySelectorAll('.marker').forEach(el => {
+            el.classList.toggle('active', el.dataset.color === currentColor);
+          });
+        } else {
+          editingActionKey = null;
+          activeTextWorldPos = worldPt;
+          editingFontSize = DEFAULT_FONT_SIZE;
+          textBoxEl.value = '';
+        }
+
+        const screenPt = toScreen(activeTextWorldPos.x, activeTextWorldPos.y);
+        const handleHeight = 24;
+
+        textWrapperEl.style.left = `${screenPt.x - 8}px`;
+        textWrapperEl.style.top = `${Math.max(4, screenPt.y - handleHeight - 4)}px`;
+        textWrapperEl.style.borderColor = currentColor;
+        textHandleEl.style.background = currentColor;
+
+        textBoxEl.style.fontSize = `${Math.max(14, editingFontSize * zoom)}px`;
         textBoxEl.style.color = currentColor;
-        textBoxEl.style.borderColor = currentColor;
-        textBoxEl.value = '';
-        textBoxEl.style.display = 'block';
+        textWrapperEl.style.display = 'flex';
 
-        setTimeout(() => textBoxEl.focus(), 10);
+        render();
+        setTimeout(() => {
+          textBoxEl.focus();
+          if (existingItem) {
+            textBoxEl.setSelectionRange(textBoxEl.value.length, textBoxEl.value.length);
+          }
+        }, 10);
       }
 
       function commitTextBox() {
         if (!activeTextWorldPos) return;
         const textVal = textBoxEl.value.trim();
         const pos = { ...activeTextWorldPos };
+        const editKey = editingActionKey;
+        const fontSize = editingFontSize;
 
         cancelTextBox();
 
-        if (textVal && canWrite()) {
+        if (!canWrite()) return;
+
+        if (editKey) {
+          if (textVal) {
+            update(ref(db, `rooms/${roomId}/actions/${editKey}`), {
+              text: textVal,
+              x: pos.x,
+              y: pos.y,
+              fontSize: fontSize,
+              color: currentColor
+            });
+          } else {
+            // Jika teks dihapus sampai kosong saat diedit, hapus item teks dari papan
+            remove(ref(db, `rooms/${roomId}/actions/${editKey}`));
+          }
+        } else if (textVal) {
           broadcastAction({
             type: 'text',
             text: textVal,
             x: pos.x,
             y: pos.y,
-            fontSize: DEFAULT_FONT_SIZE,
+            fontSize: fontSize,
             color: currentColor
           });
         }
+        render();
       }
 
       function cancelTextBox() {
         activeTextWorldPos = null;
+        editingActionKey = null;
         textBoxEl.value = '';
-        textBoxEl.style.display = 'none';
+        textWrapperEl.style.display = 'none';
+        render();
       }
+
+      // Menggeser kotak ketik yang sedang terbuka lewat bilah handle atas
+      textHandleEl.addEventListener('pointerdown', (e) => {
+        if (e.target === textCloseBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        isDraggingFloatingBox = true;
+        const rect = textWrapperEl.getBoundingClientRect();
+        floatingBoxDragOffset = {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+        textHandleEl.setPointerCapture(e.pointerId);
+      });
+
+      textHandleEl.addEventListener('pointermove', (e) => {
+        if (!isDraggingFloatingBox || !activeTextWorldPos) return;
+        const frameRect = canvas.parentElement.getBoundingClientRect();
+        const newLeft = e.clientX - frameRect.left - floatingBoxDragOffset.x;
+        const newTop = e.clientY - frameRect.top - floatingBoxDragOffset.y;
+
+        textWrapperEl.style.left = `${newLeft}px`;
+        textWrapperEl.style.top = `${newTop}px`;
+
+        const handleHeight = 24;
+        const worldPos = toWorld(frameRect.left + newLeft + 8, frameRect.top + newTop + handleHeight + 4);
+        activeTextWorldPos = worldPos;
+      });
+
+      textHandleEl.addEventListener('pointerup', (e) => {
+        if (isDraggingFloatingBox) {
+          isDraggingFloatingBox = false;
+          textHandleEl.releasePointerCapture(e.pointerId);
+          textBoxEl.focus();
+        }
+      });
+
+      textCloseBtn.addEventListener('click', () => {
+        commitTextBox();
+      });
 
       textBoxEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -524,20 +719,25 @@
       });
 
       textBoxEl.addEventListener('blur', () => {
-        // Beri jeda singkat agar klik pada pilihan warna spidol tetap mengubah warna teks sebelum tersimpan
         setTimeout(() => {
-          if (activeTextWorldPos && document.activeElement !== textBoxEl) {
+          if (
+            activeTextWorldPos &&
+            !isDraggingFloatingBox &&
+            document.activeElement !== textBoxEl &&
+            document.activeElement !== textCloseBtn
+          ) {
             commitTextBox();
           }
-        }, 120);
+        }, 150);
       });
 
-      // Pointer & Multi-Touch Events
+      // Pointer & Multi-Touch Events pada Kanvas
       canvas.addEventListener('pointerdown', (e) => {
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (activePointers.size === 2) {
           isDrawing = false;
+          draggingTextAction = null;
           currentPoints = [];
           const pts = Array.from(activePointers.values());
           initialPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -557,6 +757,22 @@
         const pt = toWorld(e.clientX, e.clientY);
 
         if (tool === 'text') {
+          // Cek apakah mengklik teks yang sudah ada di papan
+          const hitText = findTextActionAt(pt);
+          if (hitText) {
+            if (activeTextWorldPos) commitTextBox();
+            draggingTextAction = hitText;
+            dragTextOffset = {
+              x: pt.x - hitText.data.x,
+              y: pt.y - hitText.data.y
+            };
+            dragStartScreen = { x: e.clientX, y: e.clientY };
+            hasDraggedText = false;
+            canvas.style.cursor = 'grabbing';
+            render();
+            return;
+          }
+
           openTextBox(pt);
           return;
         }
@@ -599,8 +815,27 @@
           return;
         }
 
-        if (!isDrawing) return;
         const pt = toWorld(e.clientX, e.clientY);
+
+        // Proses menggeser teks yang sudah ada di papan
+        if (draggingTextAction) {
+          const moveDist = Math.hypot(e.clientX - dragStartScreen.x, e.clientY - dragStartScreen.y);
+          if (moveDist > 4) {
+            hasDraggedText = true;
+            draggingTextAction.data.x = pt.x - dragTextOffset.x;
+            draggingTextAction.data.y = pt.y - dragTextOffset.y;
+            render();
+          }
+          return;
+        }
+
+        // Ubah kursor saat mengarah ke teks pada mode Ketik
+        if (tool === 'text' && !isDrawing && canWrite()) {
+          const hoverText = Boolean(findTextActionAt(pt));
+          updateCanvasCursor(hoverText);
+        }
+
+        if (!isDrawing) return;
 
         if (tool === 'laser') {
           laserPoint = pt;
@@ -622,6 +857,26 @@
         if (isPanning) {
           isPanning = false;
           updatePermissionUI();
+          return;
+        }
+
+        // Selesai klik atau geser teks yang sudah ada
+        if (draggingTextAction) {
+          const targetItem = draggingTextAction;
+          draggingTextAction = null;
+
+          if (hasDraggedText) {
+            // Simpan posisi baru teks ke Firebase
+            update(ref(db, `rooms/${roomId}/actions/${targetItem.key}`), {
+              x: targetItem.data.x,
+              y: targetItem.data.y
+            });
+            updateCanvasCursor(true);
+            render();
+          } else {
+            // Jika hanya diklik (tidak digeser), buka kotak edit untuk teks tersebut
+            openTextBox(null, targetItem);
+          }
           return;
         }
 
@@ -736,6 +991,14 @@
         showToast('⚠️ Koneksi terblokir. Cek tab Rules di Firebase!', true);
       });
 
+      onChildChanged(actionsRef, (snapshot) => {
+        const idx = actions.findIndex(a => a.key === snapshot.key);
+        if (idx !== -1) {
+          actions[idx].data = snapshot.val();
+          render();
+        }
+      });
+
       onChildRemoved(actionsRef, (snapshot) => {
         actions = actions.filter(a => a.key !== snapshot.key);
         render();
@@ -795,7 +1058,8 @@
           // Jika kotak ketik sedang terbuka, langsung ganti warna teksnya
           if (activeTextWorldPos) {
             textBoxEl.style.color = currentColor;
-            textBoxEl.style.borderColor = currentColor;
+            textWrapperEl.style.borderColor = currentColor;
+            textHandleEl.style.background = currentColor;
             textBoxEl.focus();
             return;
           }
@@ -822,6 +1086,7 @@
         tool = 'draw';
         e.target.classList.add('active');
         updateCanvasCursor();
+        render();
       });
 
       document.getElementById('btn-text').addEventListener('click', (e) => {
@@ -829,7 +1094,8 @@
         tool = 'text';
         e.target.classList.add('active');
         updateCanvasCursor();
-        showToast('⌨️ Klik di area papan tulis untuk mulai mengetik');
+        render();
+        showToast('⌨️ Klik area kosong untuk mengetik, atau klik/seret teks untuk edit & geser');
       });
 
       document.getElementById('btn-ocr').addEventListener('click', (e) => {
@@ -837,6 +1103,7 @@
         tool = 'ocr';
         e.target.classList.add('active');
         updateCanvasCursor();
+        render();
       });
 
       document.getElementById('btn-laser').addEventListener('click', (e) => {
@@ -844,6 +1111,7 @@
         tool = 'laser';
         e.target.classList.add('laser-active');
         updateCanvasCursor();
+        render();
         showToast('🔴 Mode Laser aktif: Arahkan kursor untuk menunjuk');
       });
 
