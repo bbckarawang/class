@@ -23,6 +23,17 @@
         box-shadow: 0 4px 16px rgba(0,0,0,0.14);
         display: flex; gap: 6px; align-items: center; z-index: 20; font-size: 12px;
         flex-wrap: wrap; justify-content: center; max-width: 96vw;
+        transition: all 0.2s ease;
+      }
+      #top-bar.collapsed {
+        padding: 5px 10px;
+      }
+      #toolbar-items {
+        display: flex; gap: 6px; align-items: center;
+        flex-wrap: wrap; justify-content: center;
+      }
+      #top-bar.collapsed #toolbar-items {
+        display: none;
       }
       .pill-btn {
         padding: 5px 10px; border-radius: 99px; border: 1px solid #cbd5e1;
@@ -126,7 +137,12 @@
         border-radius: 4px 4px 10px 10px;
         box-shadow: 0 6px 12px rgba(0,0,0,0.3);
         display: flex; align-items: flex-end; gap: 14px; z-index: 20;
-        transition: opacity 0.2s;
+        transition: opacity 0.2s, transform 0.2s;
+      }
+      #marker-tray.hidden-tray {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transform: translateX(-50%) translateY(45px);
       }
 
       .marker {
@@ -163,29 +179,33 @@
   </head>
   <body>
     <div id="top-bar">
-      <!-- Alat Tulis -->
-      <button id="btn-draw" class="pill-btn active" title="Tulis Bebas">✏️ Tulis</button>
-      <button id="btn-text" class="pill-btn" title="Ketik, edit, atau geser teks di papan tulis">⌨️ Ketik</button>
-      <button id="btn-ocr" class="pill-btn" title="Otomatis ubah tulisan tangan jadi huruf rapi">🔤 Huruf Rapi</button>
-      <button id="btn-laser" class="pill-btn" title="Senter penunjuk merah untuk menjelaskan">🔴 Laser</button>
-      <button id="btn-undo" class="pill-btn" title="Batalkan coretan terakhir">↩️ Undo</button>
-      <button id="btn-clear" class="pill-btn" title="Hapus seluruh isi papan">🧹 Bersih</button>
+      <button id="btn-toggle-bar" class="pill-btn" title="Sembunyikan / Tampilkan Menu">👁️ Sembunyikan</button>
 
-      <span style="color:#cbd5e1">|</span>
+      <div id="toolbar-items">
+        <!-- Alat Tulis -->
+        <button id="btn-draw" class="pill-btn active" title="Tulis Bebas">✏️ Tulis</button>
+        <button id="btn-text" class="pill-btn" title="Ketik, edit, atau geser teks di papan tulis">⌨️ Ketik</button>
+        <button id="btn-ocr" class="pill-btn" title="Otomatis ubah tulisan tangan jadi huruf rapi">🔤 Huruf Rapi</button>
+        <button id="btn-laser" class="pill-btn" title="Senter penunjuk merah untuk menjelaskan">🔴 Laser</button>
+        <button id="btn-undo" class="pill-btn" title="Batalkan coretan terakhir">↩️ Undo</button>
+        <button id="btn-clear" class="pill-btn" title="Hapus seluruh isi papan">🧹 Bersih</button>
 
-      <!-- Kontrol Tampilan & Zoom (Bisa dipakai Guru & Siswa) -->
-      <button id="btn-grid" class="pill-btn" title="Ganti pola papan: Polos / Garis / Kotak">📏 Polos</button>
-      <button id="btn-zoom-out" class="pill-btn" title="Perkecil">➖</button>
-      <button id="btn-fit" class="pill-btn" title="Pas-kan ke layar">⛶ Pas</button>
-      <button id="btn-zoom-in" class="pill-btn" title="Perbesar">➕</button>
-      <button id="btn-save" class="pill-btn" title="Simpan papan tulis jadi gambar">💾 Simpan</button>
+        <span style="color:#cbd5e1">|</span>
 
-      <!-- Kontrol Khusus Guru -->
-      <span id="teacher-divider" style="color:#cbd5e1; display:none;">|</span>
-      <button id="btn-perm" class="pill-btn lock" style="display:none;">🔒 Siswa: Lihat Saja</button>
-      <button id="btn-copy-link" class="pill-btn" style="display:none;">🔗 Link Siswa</button>
+        <!-- Kontrol Tampilan & Zoom (Bisa dipakai Guru & Siswa) -->
+        <button id="btn-grid" class="pill-btn" title="Ganti pola papan: Polos / Garis / Kotak">📏 Polos</button>
+        <button id="btn-zoom-out" class="pill-btn" title="Perkecil">➖</button>
+        <button id="btn-fit" class="pill-btn" title="Pas-kan ke layar">⛶ Pas</button>
+        <button id="btn-zoom-in" class="pill-btn" title="Perbesar">➕</button>
+        <button id="btn-save" class="pill-btn" title="Simpan papan tulis jadi gambar">💾 Simpan</button>
 
-      <span id="status" style="color:#475569; font-weight:600; margin-left:4px;">100%</span>
+        <!-- Kontrol Khusus Guru -->
+        <span id="teacher-divider" style="color:#cbd5e1; display:none;">|</span>
+        <button id="btn-perm" class="pill-btn lock" style="display:none;">🔒 Siswa: Lihat Saja</button>
+        <button id="btn-copy-link" class="pill-btn" style="display:none;">🔗 Link Siswa</button>
+
+        <span id="status" style="color:#475569; font-weight:600; margin-left:4px;">100%</span>
+      </div>
     </div>
 
     <div id="toast"></div>
@@ -244,6 +264,17 @@
       const textHandleEl = document.getElementById('textbox-drag-handle');
       const textCloseBtn = document.getElementById('textbox-close-btn');
       const textBoxEl = document.getElementById('floating-textbox');
+      const topBarEl = document.getElementById('top-bar');
+      const btnToggleBar = document.getElementById('btn-toggle-bar');
+      const markerTrayEl = document.getElementById('marker-tray');
+
+      let isToolbarHidden = false;
+      btnToggleBar.addEventListener('click', () => {
+        isToolbarHidden = !isToolbarHidden;
+        topBarEl.classList.toggle('collapsed', isToolbarHidden);
+        markerTrayEl.classList.toggle('hidden-tray', isToolbarHidden);
+        btnToggleBar.textContent = isToolbarHidden ? '👁️ Menu' : '👁️ Sembunyikan';
+      });
 
       function showToast(msg, isError = false) {
         toastEl.innerHTML = msg;
@@ -399,8 +430,7 @@
         const fontSize = act.fontSize || DEFAULT_FONT_SIZE;
         ctx.save();
         ctx.font = `bold ${fontSize}px 'Segoe UI', sans-serif`;
-        const lines = String(act.text).split('
-');
+        const lines = String(act.text).split('\n');
         let maxW = 40;
         lines.forEach(line => {
           const w = ctx.measureText(line).width;
@@ -417,7 +447,6 @@
       }
 
       function findTextActionAt(worldPt) {
-        // Cari dari lapisan paling atas ke bawah
         for (let i = actions.length - 1; i >= 0; i--) {
           const item = actions[i];
           if (item.data && item.data.type === 'text') {
@@ -457,8 +486,7 @@
           targetCtx.fillStyle = act.color;
           targetCtx.textBaseline = 'top';
 
-          const lines = String(act.text).split('
-');
+          const lines = String(act.text).split('\n');
           const lineHeight = fontSize * 1.25;
           let maxW = 40;
           lines.forEach((line, idx) => {
@@ -467,7 +495,6 @@
             targetCtx.fillText(line, act.x, act.y + idx * lineHeight);
           });
 
-          // Tampilkan bingkai tipis jika mode Ketik aktif atau teks sedang digeser
           if (tool === 'text' || isSelected) {
             targetCtx.save();
             targetCtx.strokeStyle = isSelected ? '#2563eb' : 'rgba(37, 99, 235, 0.35)';
@@ -492,7 +519,6 @@
         ctx.strokeRect(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
 
         for (const item of actions) {
-          // Sembunyikan teks asli di kanvas saat sedang diedit dalam kotak mengambang
           if (editingActionKey && item.key === editingActionKey) continue;
           const isBeingDragged = draggingTextAction && draggingTextAction.key === item.key;
           drawAction(ctx, item.data, isBeingDragged);
@@ -506,7 +532,6 @@
           });
         }
 
-        // Gambar titik Laser Pointer merah jika aktif
         if (laserPoint) {
           ctx.globalCompositeOperation = 'source-over';
           ctx.beginPath();
@@ -540,11 +565,10 @@
       }
 
       function updatePermissionUI() {
-        const tray = document.getElementById('marker-tray');
         const teacherTools = ['btn-draw', 'btn-text', 'btn-ocr', 'btn-laser', 'btn-undo', 'btn-clear'];
         if (canWrite()) {
-          tray.style.opacity = '1';
-          tray.style.pointerEvents = 'auto';
+          markerTrayEl.style.opacity = '1';
+          markerTrayEl.style.pointerEvents = 'auto';
           teacherTools.forEach(id => {
             const el = document.getElementById(id);
             el.style.opacity = '1';
@@ -552,8 +576,8 @@
           });
         } else {
           if (activeTextWorldPos) cancelTextBox();
-          tray.style.opacity = '0.35';
-          tray.style.pointerEvents = 'none';
+          markerTrayEl.style.opacity = '0.35';
+          markerTrayEl.style.pointerEvents = 'none';
           teacherTools.forEach(id => {
             const el = document.getElementById(id);
             el.style.opacity = '0.4';
@@ -591,7 +615,6 @@
           currentColor = existingItem.data.color || currentColor;
           textBoxEl.value = existingItem.data.text || '';
 
-          // Sinkronkan warna spidol aktif dengan warna teks yang sedang diedit
           document.querySelectorAll('.marker').forEach(el => {
             el.classList.toggle('active', el.dataset.color === currentColor);
           });
@@ -644,7 +667,6 @@
               color: currentColor
             });
           } else {
-            // Jika teks dihapus sampai kosong saat diedit, hapus item teks dari papan
             remove(ref(db, `rooms/${roomId}/actions/${editKey}`));
           }
         } else if (textVal) {
@@ -668,7 +690,6 @@
         render();
       }
 
-      // Menggeser kotak ketik yang sedang terbuka lewat bilah handle atas
       textHandleEl.addEventListener('pointerdown', (e) => {
         if (e.target === textCloseBtn) return;
         e.preventDefault();
@@ -757,7 +778,6 @@
         const pt = toWorld(e.clientX, e.clientY);
 
         if (tool === 'text') {
-          // Cek apakah mengklik teks yang sudah ada di papan
           const hitText = findTextActionAt(pt);
           if (hitText) {
             if (activeTextWorldPos) commitTextBox();
@@ -817,7 +837,6 @@
 
         const pt = toWorld(e.clientX, e.clientY);
 
-        // Proses menggeser teks yang sudah ada di papan
         if (draggingTextAction) {
           const moveDist = Math.hypot(e.clientX - dragStartScreen.x, e.clientY - dragStartScreen.y);
           if (moveDist > 4) {
@@ -829,7 +848,6 @@
           return;
         }
 
-        // Ubah kursor saat mengarah ke teks pada mode Ketik
         if (tool === 'text' && !isDrawing && canWrite()) {
           const hoverText = Boolean(findTextActionAt(pt));
           updateCanvasCursor(hoverText);
@@ -860,13 +878,11 @@
           return;
         }
 
-        // Selesai klik atau geser teks yang sudah ada
         if (draggingTextAction) {
           const targetItem = draggingTextAction;
           draggingTextAction = null;
 
           if (hasDraggedText) {
-            // Simpan posisi baru teks ke Firebase
             update(ref(db, `rooms/${roomId}/actions/${targetItem.key}`), {
               x: targetItem.data.x,
               y: targetItem.data.y
@@ -874,7 +890,6 @@
             updateCanvasCursor(true);
             render();
           } else {
-            // Jika hanya diklik (tidak digeser), buka kotak edit untuk teks tersebut
             openTextBox(null, targetItem);
           }
           return;
@@ -1055,7 +1070,6 @@
           m.classList.add('active');
           currentColor = m.dataset.color;
 
-          // Jika kotak ketik sedang terbuka, langsung ganti warna teksnya
           if (activeTextWorldPos) {
             textBoxEl.style.color = currentColor;
             textWrapperEl.style.borderColor = currentColor;
