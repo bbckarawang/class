@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Annotator — Interactive Markup Studio</title>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- jsPDF for Exporting Annotated PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-toolbar: #1e293b;
+      --bg-panel: #1e293b;
+      --border: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Top Header & Toolbar */
+    header {
+      background: var(--bg-toolbar);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 6px;
+      letter-spacing: -0.2px;
+    }
+
+    .brand span {
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      border-right: 1px solid var(--border);
+    }
+
+    .toolbar-group:last-child {
+      border-right: none;
+      margin-left: auto;
+    }
+
+    button, .file-btn {
+      background: transparent;
+      color: var(--text-main);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    button:hover, .file-btn:hover {
+      background: rgba(255,255,255,0.08);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent-hover);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button.danger:hover {
+      background: rgba(239,68,68,0.2);
+      color: #fca5a5;
+    }
+
+    button.success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    button.success:hover {
+      background: #059669;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="color"] {
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    input[type="range"] {
+      width: 65px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .label-small {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .toggle-chip {
+      font-size: 11px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: rgba(15,23,42,0.5);
+    }
+
+    .toggle-chip.active {
+      background: rgba(16,185,129,0.2);
+      border-color: var(--success);
+      color: #6ee7b7;
+    }
+
+    /* Main Workspace */
+    #workspace {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 28px;
+      position: relative;
+      background:
+        radial-gradient(circle at 1px 1px, #1e293b 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+
+    /* Empty State */
+    #empty-state {
+      text-align: center;
+      margin: auto;
+      max-width: 460px;
+      padding: 40px 28px;
+      background: var(--bg-toolbar);
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+    }
+
+    #empty-state h2 {
+      font-size: 22px;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    #empty-state p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    /* Page Stage */
+    #stage-container {
+      display: none;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+      border-radius: 4px;
+      background: #fff;
+      transform-origin: top center;
+    }
+
+    #pdf-canvas {
+      display: block;
+      background: #fff;
+    }
+
+    #draw-canvas, #laser-canvas, #spotlight-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+
+    #draw-canvas {
+      pointer-events: auto;
+      cursor: crosshair;
+    }
+
+    #overlay-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* Draggable & Editable Text Box */
+    .text-item {
+      position: absolute;
+      pointer-events: auto;
+      min-width: 60px;
+      padding: 4px 8px;
+      border: 1px dashed transparent;
+      border-radius: 4px;
+      cursor: move;
+      background: rgba(255,255,255,0.65);
+      color: #000;
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: pre-wrap;
+      outline: none;
+      user-select: text;
+      transition: border-color 0.15s;
+    }
+
+    .text-item:hover, .text-item:focus {
+      border-color: var(--accent);
+      background: rgba(255,255,255,0.9);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .text-item .delete-handle {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--danger);
+      color: #fff;
+      font-size: 11px;
+      border: none;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .text-item:hover .delete-handle {
+      display: flex;
+    }
+
+    /* Sticky Note Pin */
+    .note-pin {
+      position: absolute;
+      pointer-events: auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg) translate(-10%, -85%);
+      background: #f59e0b;
+      border: 2px solid #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .note-pin::after {
+      content: "📌";
+      font-size: 13px;
+      transform: rotate(45deg);
+    }
+
+    .note-popup {
+      position: absolute;
+      top: 32px;
+      left: 0;
+      width: 220px;
+      background: #fef3c7;
+      color: #1f2937;
+      border: 1px solid #f59e0b;
+      border-radius: 8px;
+      padding: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      z-index: 50;
+      transform: rotate(0deg);
+      cursor: default;
+      user-select: text;
+    }
+
+    .note-popup textarea {
+      width: 100%;
+      height: 80px;
+      border: 1px solid #fcd34d;
+      border-radius: 4px;
+      padding: 6px;
+      font-size: 12px;
+      background: #fffbeb;
+      color: #111827;
+      resize: vertical;
+      outline: none;
+    }
+
+    .note-popup-actions {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+
+    .note-popup-actions button {
+      font-size: 11px;
+      padding: 3px 8px;
+      color: #1f2937;
+      background: rgba(0,0,0,0.08);
+    }
+
+    .note-popup-actions button.del-note {
+      color: #b91c1c;
+    }
+
+    /* Bottom Status Bar */
+    footer {
+      background: var(--bg-toolbar);
+      border-top: 1px solid var(--border);
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      z-index: 100;
+    }
+
+    .page-controls, .zoom-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+
+    .modal {
+      background: var(--bg-toolbar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 90%;
+      max-width: 440px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+
+    .modal h3 {
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+
+    .modal p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 300;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* Custom Loading Overlay */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 500;
+    }
+
+    #loading-overlay.show {
+      display: flex;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(59, 130, 246, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    #loading-text {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-main);
+      letter-spacing: 0.2px;
+    }
+
+    /* Custom Confirm / Alert Modal */
+    .confirm-modal-icon {
+      font-size: 28px;
+      margin-bottom: 6px;
+    }
+
+    .modal-header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .modal-header-row h3 {
+      margin-bottom: 0;
+    }
+
+    button.danger-solid {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    button.danger-solid:hover {
+      background: #dc2626;
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- Top Toolbar -->
+  <header>
+    <div class="brand">
+      PDF Annotator <span>Studio</span>
+    </div>
+
+    <div class="toolbar-group">
+      <label class="file-btn primary">
+        📂 Open PDF
+        <input type="file" id="pdf-upload" accept="application/pdf" />
+      </label>
+    </div>
+
+    <div class="toolbar-group" id="tool-buttons">
+      <button data-tool="select" title="Select / Move Text & Notes">↖ Select</button>
+      <button data-tool="pen" class="active" title="Freehand Pen (supports Smart Shape)">✏️ Pen</button>
+      <button data-tool="highlighter" title="Smart Straight Highlighter">🖍 Highlighter</button>
+      <button data-tool="laser" title="Temporary Laser Pointer (fades out)">🔴 Laser</button>
+      <button data-tool="text" title="Add Editable & Draggable Text">T Text</button>
+      <button data-tool="note" title="Add Sticky Note Pin">📌 Note</button>
+      <button data-tool="spotlight" title="Spotlight Focus Mode">🔦 Spotlight</button>
+    </div>
+
+    <div class="toolbar-group">
+      <input type="color" id="stroke-color" value="#ef4444" title="Stroke / Text Color" />
+      <span class="label-small">Size</span>
+      <input type="range" id="stroke-size" min="2" max="20" value="4" title="Brush Size" />
+      <button id="smart-shape-toggle" class="toggle-chip active" title="Auto-straighten lines, rectangles & circles">
+        ✨ Smart Shape: ON
+      </button>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="undo-btn" title="Undo last stroke (Ctrl+Z)">↩ Undo</button>
+      <button id="clear-btn" class="danger" title="Clear all annotations on this page">🗑 Clear All</button>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="share-btn" title="Save or load annotation session JSON">🤝 Share / Sync</button>
+      <button id="export-btn" class="success" title="Download annotated PDF">⬇ Export PDF</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="workspace">
+    <div id="empty-state">
+      <h2>Upload a PDF to Start Presenting</h2>
+      <p>
+        Draw with auto-smoothing & shape recognition, use a fading laser pointer, highlight straight lines, add draggable editable text, pin sticky notes, or focus with spotlight mode.
+      </p>
+      <label class="file-btn primary" style="padding: 10px 20px; font-size: 14px;">
+        📂 Choose PDF File
+        <input type="file" id="pdf-upload-empty" accept="application/pdf" />
+      </label>
+    </div>
+
+    <div id="stage-container">
+      <canvas id="pdf-canvas"></canvas>
+      <canvas id="draw-canvas"></canvas>
+      <canvas id="laser-canvas"></canvas>
+      <canvas id="spotlight-canvas"></canvas>
+      <div id="overlay-layer"></div>
+    </div>
+  </main>
+
+  <!-- Bottom Status Bar -->
+  <footer>
+    <div class="page-controls">
+      <button id="prev-page">◀ Prev</button>
+      <span id="page-indicator">Page 0 / 0</span>
+      <button id="next-page">Next ▶</button>
+    </div>
+
+    <div id="status-tip">Tip: Double-click any text to edit, drag to move, or use Smart Shape for neat lines & circles.</div>
+
+    <div class="zoom-controls">
+      <button id="zoom-out">−</button>
+      <span id="zoom-indicator">100%</span>
+      <button id="zoom-in">+</button>
+    </div>
+  </footer>
+
+  <!-- Share / Sync Modal -->
+  <div class="modal-backdrop" id="share-modal">
+    <div class="modal">
+      <h3>Share & Collaborate Session</h3>
+      <p>
+        Because this studio runs locally in a single HTML file (zero server required), you can collaborate by exporting your annotation layer as a JSON session file and sharing it with teammates to import on top of the same PDF.
+      </p>
+      <div class="modal-actions">
+        <button id="import-json-btn">📥 Import Session JSON</button>
+        <input type="file" id="import-json-input" accept="application/json" />
+        <button id="export-json-btn" class="primary">📤 Export Session JSON</button>
+        <button id="close-modal-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Custom Confirm / Alert Modal -->
+  <div class="modal-backdrop" id="custom-dialog-modal">
+    <div class="modal">
+      <div class="modal-header-row">
+        <span id="dialog-icon" style="font-size:22px;">⚠️</span>
+        <h3 id="dialog-title">Confirm Action</h3>
+      </div>
+      <p id="dialog-message">Are you sure?</p>
+      <div class="modal-actions">
+        <button id="dialog-cancel-btn">Cancel</button>
+        <button id="dialog-ok-btn" class="danger-solid">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text">Loading PDF...</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    // App State
+    let pdfDoc = null;
+    let currentPage = 1;
+    let totalPages = 0;
+    let zoomScale = 1.25;
+    let activeTool = "pen";
+    let smartShapeEnabled = true;
+
+    // Per-page stored data
+    // strokesByPage[page] = array of stroke objects
+    // textsByPage[page] = array of { id, x, y, text, color, size }
+    // notesByPage[page] = array of { id, x, y, text, open }
+    const strokesByPage = {};
+    const textsByPage = {};
+    const notesByPage = {};
+
+    // Drawing runtime state
+    let isDrawing = false;
+    let currentPoints = [];
+    let laserPoints = [];
+    let spotlightPos = null;
+
+    // DOM refs
+    const emptyState = document.getElementById("empty-state");
+    const stageContainer = document.getElementById("stage-container");
+    const pdfCanvas = document.getElementById("pdf-canvas");
+    const drawCanvas = document.getElementById("draw-canvas");
+    const laserCanvas = document.getElementById("laser-canvas");
+    const spotlightCanvas = document.getElementById("spotlight-canvas");
+    const overlayLayer = document.getElementById("overlay-layer");
+
+    const pdfCtx = pdfCanvas.getContext("2d");
+    const drawCtx = drawCanvas.getContext("2d");
+    const laserCtx = laserCanvas.getContext("2d");
+    const spotlightCtx = spotlightCanvas.getContext("2d");
+
+    const strokeColorInput = document.getElementById("stroke-color");
+    const strokeSizeInput = document.getElementById("stroke-size");
+    const smartShapeToggle = document.getElementById("smart-shape-toggle");
+    const pageIndicator = document.getElementById("page-indicator");
+    const zoomIndicator = document.getElementById("zoom-indicator");
+    const toastEl = document.getElementById("toast");
+
+
+    // Custom Loading Overlay helpers
+    const loadingOverlay = document.getElementById("loading-overlay");
+    const loadingText = document.getElementById("loading-text");
+    function showLoading(msg = "Loading PDF...") {
+      loadingText.textContent = msg;
+      loadingOverlay.classList.add("show");
+    }
+    function hideLoading() {
+      loadingOverlay.classList.remove("show");
+    }
+
+    // Custom Dialog helpers (replaces browser alert() and confirm())
+    const dialogModal = document.getElementById("custom-dialog-modal");
+    const dialogIcon = document.getElementById("dialog-icon");
+    const dialogTitle = document.getElementById("dialog-title");
+    const dialogMessage = document.getElementById("dialog-message");
+    const dialogOkBtn = document.getElementById("dialog-ok-btn");
+    const dialogCancelBtn = document.getElementById("dialog-cancel-btn");
+
+    function customConfirm({ title = "Confirm", message = "", okText = "Confirm", icon = "⚠️", danger = true }) {
+      return new Promise((resolve) => {
+        dialogIcon.textContent = icon;
+        dialogTitle.textContent = title;
+        dialogMessage.textContent = message;
+        dialogOkBtn.textContent = okText;
+        dialogOkBtn.className = danger ? "danger-solid" : "primary";
+        dialogCancelBtn.style.display = "inline-flex";
+        dialogModal.style.display = "flex";
+
+        const cleanup = (val) => {
+          dialogModal.style.display = "none";
+          dialogOkBtn.onclick = null;
+          dialogCancelBtn.onclick = null;
+          resolve(val);
+        };
+        dialogOkBtn.onclick = () => cleanup(true);
+        dialogCancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    function customAlert({ title = "Notice", message = "", icon = "ℹ️" }) {
+      return new Promise((resolve) => {
+        dialogIcon.textContent = icon;
+        dialogTitle.textContent = title;
+        dialogMessage.textContent = message;
+        dialogOkBtn.textContent = "OK";
+        dialogOkBtn.className = "primary";
+        dialogCancelBtn.style.display = "none";
+        dialogModal.style.display = "flex";
+
+        dialogOkBtn.onclick = () => {
+          dialogModal.style.display = "none";
+          dialogOkBtn.onclick = null;
+          resolve();
+        };
+      });
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function ensurePageStore(page) {
+      if (!strokesByPage[page]) strokesByPage[page] = [];
+      if (!textsByPage[page]) textsByPage[page] = [];
+      if (!notesByPage[page]) notesByPage[page] = [];
+    }
+
+    // Upload PDF handlers
+    function handlePdfUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      showLoading("Loading PDF document...");
+      const reader = new FileReader();
+      reader.onload = async function (ev) {
+        try {
+          const typedArray = new Uint8Array(ev.target.result);
+          pdfDoc = await pdfjsLib.getDocument(typedArray).promise;
+          totalPages = pdfDoc.numPages;
+          currentPage = 1;
+          emptyState.style.display = "none";
+          stageContainer.style.display = "block";
+          await renderPage(currentPage);
+          showToast(`Loaded PDF (${totalPages} pages)`);
+        } catch (err) {
+          await customAlert({
+            title: "Failed to Load PDF",
+            message: "Could not load the selected PDF file. Please make sure it is a valid, uncorrupted PDF.",
+            icon: "❌"
+          });
+        } finally {
+          hideLoading();
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    document.getElementById("pdf-upload").addEventListener("change", handlePdfUpload);
+    document.getElementById("pdf-upload-empty").addEventListener("change", handlePdfUpload);
+
+    // Render PDF page (HiDPI / Retina sharp rendering)
+    async function renderPage(num) {
+      if (!pdfDoc) return;
+      ensurePageStore(num);
+      const page = await pdfDoc.getPage(num);
+      const dpr = Math.max(window.devicePixelRatio || 1, 2);
+      const cssViewport = page.getViewport({ scale: zoomScale });
+      const hiResViewport = page.getViewport({ scale: zoomScale * dpr });
+
+      [pdfCanvas, drawCanvas, laserCanvas, spotlightCanvas].forEach((c) => {
+        c.width = Math.floor(hiResViewport.width);
+        c.height = Math.floor(hiResViewport.height);
+        c.style.width = cssViewport.width + "px";
+        c.style.height = cssViewport.height + "px";
+      });
+      stageContainer.style.width = cssViewport.width + "px";
+      stageContainer.style.height = cssViewport.height + "px";
+
+      await page.render({ canvasContext: pdfCtx, viewport: hiResViewport }).promise;
+
+      pageIndicator.textContent = `Page ${num} / ${totalPages}`;
+      zoomIndicator.textContent = `${Math.round(zoomScale * 100)}%`;
+
+      redrawStrokes();
+      renderOverlays();
+      clearSpotlight();
+    }
+
+    // Tool switching
+    document.querySelectorAll("#tool-buttons button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tool-buttons button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeTool = btn.dataset.tool;
+
+        if (activeTool === "select") {
+          drawCanvas.style.pointerEvents = "none";
+        } else {
+          drawCanvas.style.pointerEvents = "auto";
+          drawCanvas.style.cursor =
+            activeTool === "text" ? "text" :
+            activeTool === "note" ? "copy" :
+            activeTool === "spotlight" ? "none" : "crosshair";
+        }
+
+        if (activeTool !== "spotlight") {
+          spotlightPos = null;
+          clearSpotlight();
+        }
+      });
+    });
+
+    smartShapeToggle.addEventListener("click", () => {
+      smartShapeEnabled = !smartShapeEnabled;
+      smartShapeToggle.classList.toggle("active", smartShapeEnabled);
+      smartShapeToggle.textContent = smartShapeEnabled ? "✨ Smart Shape: ON" : "✨ Smart Shape: OFF";
+    });
+
+    // Coordinates normalized relative to canvas width/height (for zoom-proof accuracy!)
+    function getNormPos(e) {
+      const rect = drawCanvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) / rect.width,
+        y: (e.clientY - rect.top) / rect.height,
+      };
+    }
+
+    // Smart Shape Recognition (Line, Rectangle, Circle/Ellipse)
+    function recognizeShape(points) {
+      if (points.length < 5) return null;
+      const start = points[0];
+      const end = points[points.length - 1];
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      let pathLen = 0;
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+        if (i > 0) {
+          pathLen += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
+        }
+      }
+
+      const w = maxX - minX;
+      const h = maxY - minY;
+      const directDist = Math.hypot(end.x - start.x, end.y - start.y);
+
+      // Straight Line check
+      if (pathLen > 0.02 && directDist / pathLen > 0.90) {
+        return { kind: "line", x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+      }
+
+      // Closed shape check (Circle vs Rectangle)
+      const diag = Math.hypot(w, h);
+      if (diag > 0.04 && directDist < diag * 0.25) {
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const rx = w / 2;
+        const ry = h / 2;
+
+        // Check how well points fit an ellipse
+        let ellipseErr = 0;
+        for (const p of points) {
+          const normDist = Math.hypot((p.x - cx) / (rx || 0.001), (p.y - cy) / (ry || 0.001));
+          ellipseErr += Math.abs(normDist - 1);
+        }
+        ellipseErr /= points.length;
+
+        if (ellipseErr < 0.22) {
+          return { kind: "ellipse", cx, cy, rx, ry };
+        }
+        return { kind: "rect", x: minX, y: minY, w, h };
+      }
+
+      return null;
+    }
+
+    // Draw stroke helper
+    function renderStroke(ctx, s, W, H) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = s.size * (W / 800);
+      if (s.type === "highlighter") {
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = Math.max(14, s.size * 3.5) * (W / 800);
+      }
+
+      ctx.beginPath();
+      if (s.shape) {
+        if (s.shape.kind === "line") {
+          ctx.moveTo(s.shape.x1 * W, s.shape.y1 * H);
+          ctx.lineTo(s.shape.x2 * W, s.shape.y2 * H);
+        } else if (s.shape.kind === "rect") {
+          ctx.rect(s.shape.x * W, s.shape.y * H, s.shape.w * W, s.shape.h * H);
+        } else if (s.shape.kind === "ellipse") {
+          ctx.ellipse(s.shape.cx * W, s.shape.cy * H, s.shape.rx * W, s.shape.ry * H, 0, 0, Math.PI * 2);
+        }
+      } else if (s.points && s.points.length > 0) {
+        ctx.moveTo(s.points[0].x * W, s.points[0].y * H);
+        for (let i = 1; i < s.points.length - 1; i++) {
+          const midX = ((s.points[i].x + s.points[i + 1].x) / 2) * W;
+          const midY = ((s.points[i].y + s.points[i + 1].y) / 2) * H;
+          ctx.quadraticCurveTo(s.points[i].x * W, s.points[i].y * H, midX, midY);
+        }
+        const last = s.points[s.points.length - 1];
+        ctx.lineTo(last.x * W, last.y * H);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function redrawStrokes() {
+      const W = drawCanvas.width;
+      const H = drawCanvas.height;
+      drawCtx.clearRect(0, 0, W, H);
+      const list = strokesByPage[currentPage] || [];
+      for (const s of list) {
+        renderStroke(drawCtx, s, W, H);
+      }
+    }
+
+    // Canvas Mouse Events
+    drawCanvas.addEventListener("mousedown", (e) => {
+      if (!pdfDoc) return;
+      const pos = getNormPos(e);
+
+      if (activeTool === "text") {
+        addTextBox(pos.x, pos.y, "Double-click to edit");
+        return;
+      }
+
+      if (activeTool === "note") {
+        addStickyNote(pos.x, pos.y);
+        return;
+      }
+
+      if (activeTool === "pen" || activeTool === "highlighter" || activeTool === "laser") {
+        isDrawing = true;
+        currentPoints = [pos];
+      }
+    });
+
+    drawCanvas.addEventListener("mousemove", (e) => {
+      if (!pdfDoc) return;
+      const pos = getNormPos(e);
+
+      if (activeTool === "spotlight") {
+        spotlightPos = pos;
+        drawSpotlight();
+        return;
+      }
+
+      if (!isDrawing) return;
+
+      if (activeTool === "laser") {
+        laserPoints.push({ x: pos.x, y: pos.y, t: Date.now() });
+        return;
+      }
+
+      if (activeTool === "highlighter") {
+        // Smart straight highlighter snaps horizontally along the start Y if close
+        const start = currentPoints[0];
+        const snappedY = Math.abs(pos.y - start.y) < 0.03 ? start.y : pos.y;
+        currentPoints = [start, { x: pos.x, y: snappedY }];
+        redrawStrokes();
+        renderStroke(drawCtx, {
+          type: "highlighter",
+          color: strokeColorInput.value,
+          size: Number(strokeSizeInput.value),
+          points: currentPoints,
+        }, drawCanvas.width, drawCanvas.height);
+        return;
+      }
+
+      currentPoints.push(pos);
+      redrawStrokes();
+      renderStroke(drawCtx, {
+        type: "pen",
+        color: strokeColorInput.value,
+        size: Number(strokeSizeInput.value),
+        points: currentPoints,
+      }, drawCanvas.width, drawCanvas.height);
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isDrawing) return;
+      isDrawing = false;
+
+      if (activeTool === "laser") {
+        currentPoints = [];
+        return;
+      }
+
+      if (currentPoints.length < 2) return;
+
+      ensurePageStore(currentPage);
+      let shape = null;
+      if (activeTool === "pen" && smartShapeEnabled) {
+        shape = recognizeShape(currentPoints);
+      }
+
+      strokesByPage[currentPage].push({
+        type: activeTool,
+        color: strokeColorInput.value,
+        size: Number(strokeSizeInput.value),
+        points: shape ? null : currentPoints,
+        shape: shape,
+      });
+
+      currentPoints = [];
+      redrawStrokes();
+    });
+
+    // Laser pointer fade loop
+    function animateLaser() {
+      const W = laserCanvas.width;
+      const H = laserCanvas.height;
+      laserCtx.clearRect(0, 0, W, H);
+      const now = Date.now();
+      const maxAge = 2000; // 2 seconds fade out
+
+      laserPoints = laserPoints.filter((p) => now - p.t < maxAge);
+
+      if (laserPoints.length > 1) {
+        for (let i = 1; i < laserPoints.length; i++) {
+          const p0 = laserPoints[i - 1];
+          const p1 = laserPoints[i];
+          const alpha = 1 - (now - p1.t) / maxAge;
+          laserCtx.save();
+          laserCtx.strokeStyle = `rgba(255, 40, 40, ${alpha})`;
+          laserCtx.shadowColor = "rgba(255, 0, 0, 0.9)";
+          laserCtx.shadowBlur = 12;
+          laserCtx.lineWidth = 5;
+          laserCtx.lineCap = "round";
+          laserCtx.beginPath();
+          laserCtx.moveTo(p0.x * W, p0.y * H);
+          laserCtx.lineTo(p1.x * W, p1.y * H);
+          laserCtx.stroke();
+          laserCtx.restore();
+        }
+      }
+      requestAnimationFrame(animateLaser);
+    }
+    animateLaser();
+
+    // Spotlight Mode
+    function drawSpotlight() {
+      const W = spotlightCanvas.width;
+      const H = spotlightCanvas.height;
+      spotlightCtx.clearRect(0, 0, W, H);
+      if (!spotlightPos) return;
+
+      spotlightCtx.save();
+      spotlightCtx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      spotlightCtx.fillRect(0, 0, W, H);
+      spotlightCtx.globalCompositeOperation = "destination-out";
+      const radius = Math.min(W, H) * 0.14;
+      spotlightCtx.beginPath();
+      spotlightCtx.arc(spotlightPos.x * W, spotlightPos.y * H, radius, 0, Math.PI * 2);
+      spotlightCtx.fill();
+      spotlightCtx.restore();
+    }
+
+    function clearSpotlight() {
+      spotlightCtx.clearRect(0, 0, spotlightCanvas.width, spotlightCanvas.height);
+    }
+
+    // Text Boxes & Sticky Notes Overlays
+    function addTextBox(x, y, text) {
+      ensurePageStore(currentPage);
+      textsByPage[currentPage].push({
+        id: Date.now().toString(),
+        x, y, text,
+        color: strokeColorInput.value,
+        size: Math.max(14, Number(strokeSizeInput.value) * 3.2),
+      });
+      renderOverlays();
+    }
+
+    function addStickyNote(x, y) {
+      ensurePageStore(currentPage);
+      notesByPage[currentPage].push({
+        id: Date.now().toString(),
+        x, y,
+        text: "",
+        open: true,
+      });
+      renderOverlays();
+    }
+
+    function renderOverlays() {
+      overlayLayer.innerHTML = "";
+      const W = parseFloat(pdfCanvas.style.width) || pdfCanvas.width;
+      const H = parseFloat(pdfCanvas.style.height) || pdfCanvas.height;
+
+      // Render Text Boxes
+      const texts = textsByPage[currentPage] || [];
+      texts.forEach((t) => {
+        const el = document.createElement("div");
+        el.className = "text-item";
+        el.style.left = t.x * W + "px";
+        el.style.top = t.y * H + "px";
+        el.style.color = t.color;
+        el.style.fontSize = (t.size * (zoomScale / 1.25)) + "px";
+        el.contentEditable = true;
+        el.textContent = t.text;
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "delete-handle";
+        delBtn.textContent = "×";
+        delBtn.contentEditable = false;
+        delBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          textsByPage[currentPage] = textsByPage[currentPage].filter((item) => item.id !== t.id);
+          renderOverlays();
+        };
+        el.appendChild(delBtn);
+
+        el.addEventListener("input", () => {
+          t.text = el.innerText.replace(/×$/, "").trim();
+        });
+
+        // Dragging
+        let dragging = false, offsetX = 0, offsetY = 0;
+        el.addEventListener("mousedown", (ev) => {
+          if (ev.target === delBtn) return;
+          dragging = true;
+          offsetX = ev.clientX - el.getBoundingClientRect().left;
+          offsetY = ev.clientY - el.getBoundingClientRect().top;
+        });
+
+        window.addEventListener("mousemove", (ev) => {
+          if (!dragging) return;
+          const rect = overlayLayer.getBoundingClientRect();
+          t.x = (ev.clientX - rect.left - offsetX) / rect.width;
+          t.y = (ev.clientY - rect.top - offsetY) / rect.height;
+          el.style.left = t.x * W + "px";
+          el.style.top = t.y * H + "px";
+        });
+
+        window.addEventListener("mouseup", () => { dragging = false; });
+
+        overlayLayer.appendChild(el);
+      });
+
+      // Render Sticky Notes
+      const notes = notesByPage[currentPage] || [];
+      notes.forEach((n) => {
+        const pin = document.createElement("div");
+        pin.className = "note-pin";
+        pin.style.left = n.x * W + "px";
+        pin.style.top = n.y * H + "px";
+
+        pin.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          n.open = !n.open;
+          renderOverlays();
+        });
+
+        if (n.open) {
+          const popup = document.createElement("div");
+          popup.className = "note-popup";
+          popup.style.left = (n.x * W + 18) + "px";
+          popup.style.top = (n.y * H - 10) + "px";
+          popup.addEventListener("click", (ev) => ev.stopPropagation());
+
+          const ta = document.createElement("textarea");
+          ta.placeholder = "Type your note here...";
+          ta.value = n.text;
+          ta.addEventListener("input", () => { n.text = ta.value; });
+
+          const actions = document.createElement("div");
+          actions.className = "note-popup-actions";
+
+          const closeBtn = document.createElement("button");
+          closeBtn.textContent = "Minimize";
+          closeBtn.onclick = () => { n.open = false; renderOverlays(); };
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "del-note";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = () => {
+            notesByPage[currentPage] = notesByPage[currentPage].filter((item) => item.id !== n.id);
+            renderOverlays();
+          };
+
+          actions.appendChild(closeBtn);
+          actions.appendChild(delBtn);
+          popup.appendChild(ta);
+          popup.appendChild(actions);
+          overlayLayer.appendChild(popup);
+        }
+
+        overlayLayer.appendChild(pin);
+      });
+    }
+
+    // Undo & Clear All
+    function undoLast() {
+      const list = strokesByPage[currentPage];
+      if (list && list.length > 0) {
+        list.pop();
+        redrawStrokes();
+        showToast("Undid last stroke");
+      }
+    }
+
+    document.getElementById("undo-btn").addEventListener("click", undoLast);
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        undoLast();
+      }
+    });
+
+    document.getElementById("clear-btn").addEventListener("click", async () => {
+      if (!pdfDoc) return;
+      const confirmed = await customConfirm({
+        title: "Clear Page Annotations?",
+        message: "All drawings, text boxes, and sticky notes on this page will be removed. This cannot be undone.",
+        okText: "Clear All",
+        icon: "🗑️",
+        danger: true
+      });
+      if (confirmed) {
+        strokesByPage[currentPage] = [];
+        textsByPage[currentPage] = [];
+        notesByPage[currentPage] = [];
+        redrawStrokes();
+        renderOverlays();
+        showToast("Page cleared");
+      }
+    });
+
+    // Pagination & Zoom
+    document.getElementById("prev-page").addEventListener("click", () => {
+      if (pdfDoc && currentPage > 1) {
+        currentPage--;
+        renderPage(currentPage);
+      }
+    });
+    document.getElementById("next-page").addEventListener("click", () => {
+      if (pdfDoc && currentPage < totalPages) {
+        currentPage++;
+        renderPage(currentPage);
+      }
+    });
+    document.getElementById("zoom-in").addEventListener("click", () => {
+      if (!pdfDoc) return;
+      zoomScale = Math.min(3.0, zoomScale + 0.2);
+      renderPage(currentPage);
+    });
+    document.getElementById("zoom-out").addEventListener("click", () => {
+      if (!pdfDoc) return;
+      zoomScale = Math.max(0.6, zoomScale - 0.2);
+      renderPage(currentPage);
+    });
+
+    // Export Annotated PDF using jsPDF
+    document.getElementById("export-btn").addEventListener("click", async () => {
+      if (!pdfDoc) {
+        showToast("Please open a PDF first.");
+        return;
+      }
+      showToast("Generating annotated PDF...");
+      const { jsPDF } = window.jspdf;
+      let outPdf = null;
+
+      for (let p = 1; p <= totalPages; p++) {
+        const page = await pdfDoc.getPage(p);
+        const vp = page.getViewport({ scale: 2.5 });
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = vp.width;
+        tempCanvas.height = vp.height;
+        const ctx = tempCanvas.getContext("2d");
+
+        // Draw PDF page
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        // Draw strokes
+        const sList = strokesByPage[p] || [];
+        sList.forEach((s) => renderStroke(ctx, s, vp.width, vp.height));
+
+        // Draw texts
+        const tList = textsByPage[p] || [];
+        tList.forEach((t) => {
+          ctx.save();
+          ctx.fillStyle = t.color;
+          ctx.font = `bold ${t.size * 1.2}px sans-serif`;
+          ctx.textBaseline = "top";
+          const lines = t.text.split("\n");
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, t.x * vp.width, t.y * vp.height + idx * (t.size * 1.4));
+          });
+          ctx.restore();
+        });
+
+        const imgData = tempCanvas.toDataURL("image/jpeg", 0.98);
+        const orientation = vp.width > vp.height ? "l" : "p";
+        if (!outPdf) {
+          outPdf = new jsPDF({ orientation, unit: "px", format: [vp.width, vp.height] });
+        } else {
+          outPdf.addPage([vp.width, vp.height], orientation);
+        }
+        outPdf.addImage(imgData, "JPEG", 0, 0, vp.width, vp.height);
+      }
+
+      outPdf.save("annotated-document.pdf");
+      showToast("PDF exported successfully!");
+    });
+
+    // Share / Sync JSON Session Modal
+    const shareModal = document.getElementById("share-modal");
+    document.getElementById("share-btn").addEventListener("click", () => {
+      shareModal.style.display = "flex";
+    });
+    document.getElementById("close-modal-btn").addEventListener("click", () => {
+      shareModal.style.display = "none";
+    });
+    document.getElementById("export-json-btn").addEventListener("click", () => {
+      const payload = JSON.stringify({ strokesByPage, textsByPage, notesByPage }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "pdf-annotations-session.json";
+      a.click();
+      showToast("Session JSON exported!");
+    });
+    document.getElementById("import-json-btn").addEventListener("click", () => {
+      document.getElementById("import-json-input").click();
+    });
+    document.getElementById("import-json-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          Object.assign(strokesByPage, data.strokesByPage || {});
+          Object.assign(textsByPage, data.textsByPage || {});
+          Object.assign(notesByPage, data.notesByPage || {});
+          if (pdfDoc) {
+            redrawStrokes();
+            renderOverlays();
+          }
+          shareModal.style.display = "none";
+          showToast("Session imported successfully!");
+        } catch {
+          customAlert({ title: "Invalid Session File", message: "The selected file is not a valid session JSON.", icon: "❌" });
+        }
+      };
+      reader.readAsText(file);
+    });
+  </script>
+</body>
+</html>
