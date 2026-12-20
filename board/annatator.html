@@ -526,6 +526,9 @@
         📂 Open PDF
         <input type="file" id="pdf-upload" accept="application/pdf" />
       </label>
+      <button id="open-url-btn" title="Load PDF from direct link (e.g. Catbox.moe)">
+        🔗 Open URL
+      </button>
     </div>
 
     <div class="toolbar-group" id="tool-buttons">
@@ -565,10 +568,15 @@
       <p>
         Draw with auto-smoothing & shape recognition, use a fading laser pointer, highlight straight lines, add draggable editable text, pin sticky notes, or focus with spotlight mode.
       </p>
-      <label class="file-btn primary" style="padding: 10px 20px; font-size: 14px;">
-        📂 Choose PDF File
-        <input type="file" id="pdf-upload-empty" accept="application/pdf" />
-      </label>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <label class="file-btn primary" style="padding: 10px 20px; font-size: 14px;">
+          📂 Choose PDF File
+          <input type="file" id="pdf-upload-empty" accept="application/pdf" />
+        </label>
+        <button id="open-url-empty-btn" style="padding: 10px 18px; font-size: 14px; border: 1px solid var(--border); background: rgba(255,255,255,0.05);">
+          🔗 Load from URL
+        </button>
+      </div>
     </div>
 
     <div id="stage-container">
@@ -596,6 +604,29 @@
       <button id="zoom-in">+</button>
     </div>
   </footer>
+
+  <!-- Open PDF URL Modal -->
+  <div class="modal-backdrop" id="url-modal">
+    <div class="modal">
+      <div class="modal-header-row">
+        <span style="font-size:20px;">🔗</span>
+        <h3>Load PDF from Direct URL</h3>
+      </div>
+      <p>
+        Paste a direct PDF link (for example from <strong>Catbox.moe</strong> like <code>https://files.catbox.moe/abc123.pdf</code>, Cloudflare R2, or any CORS-enabled host).
+      </p>
+      <input
+        type="url"
+        id="pdf-url-input"
+        placeholder="https://files.catbox.moe/..."
+        style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:#f1f5f9; font-size:13px; margin-bottom:14px; outline:none;"
+      />
+      <div class="modal-actions">
+        <button id="close-url-modal-btn">Cancel</button>
+        <button id="load-url-confirm-btn" class="primary">Load PDF</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Share / Sync Modal -->
   <div class="modal-backdrop" id="share-modal">
@@ -786,6 +817,70 @@
 
     document.getElementById("pdf-upload").addEventListener("change", handlePdfUpload);
     document.getElementById("pdf-upload-empty").addEventListener("change", handlePdfUpload);
+
+
+    // Load PDF from external direct URL (supports Catbox.moe & ?url=... auto-load)
+    async function loadPdfFromUrl(rawUrl) {
+      const url = (rawUrl || "").trim();
+      if (!url) return;
+      showLoading("Fetching PDF from URL...");
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buffer = await res.arrayBuffer();
+        const typedArray = new Uint8Array(buffer);
+        pdfDoc = await pdfjsLib.getDocument(typedArray).promise;
+        totalPages = pdfDoc.numPages;
+        currentPage = 1;
+        emptyState.style.display = "none";
+        stageContainer.style.display = "block";
+        await renderPage(currentPage);
+        showToast(`Loaded PDF from URL (${totalPages} pages)`);
+      } catch (err) {
+        await customAlert({
+          title: "Failed to Load PDF URL",
+          message:
+            "Could not fetch this PDF link. Make sure it is a direct PDF file URL (e.g. https://files.catbox.moe/...) and that the host allows cross-origin (CORS) access.",
+          icon: "❌"
+        });
+      } finally {
+        hideLoading();
+      }
+    }
+
+    const urlModal = document.getElementById("url-modal");
+    const pdfUrlInput = document.getElementById("pdf-url-input");
+    function openUrlModal() {
+      urlModal.style.display = "flex";
+      setTimeout(() => pdfUrlInput.focus(), 50);
+    }
+
+    document.getElementById("open-url-btn").addEventListener("click", openUrlModal);
+    document.getElementById("open-url-empty-btn").addEventListener("click", openUrlModal);
+    document.getElementById("close-url-modal-btn").addEventListener("click", () => {
+      urlModal.style.display = "none";
+    });
+    document.getElementById("load-url-confirm-btn").addEventListener("click", () => {
+      const val = pdfUrlInput.value.trim();
+      if (!val) return;
+      urlModal.style.display = "none";
+      loadPdfFromUrl(val);
+    });
+    pdfUrlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        document.getElementById("load-url-confirm-btn").click();
+      }
+    });
+
+    // Auto-load PDF if ?url= or ?file= parameter is present in the page link
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const paramUrl = params.get("url") || params.get("file");
+      if (paramUrl) {
+        pdfUrlInput.value = paramUrl;
+        loadPdfFromUrl(paramUrl);
+      }
+    });
 
     // Render PDF page (HiDPI / Retina sharp rendering)
     async function renderPage(num) {
