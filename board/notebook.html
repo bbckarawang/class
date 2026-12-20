@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Buku Catatan Virtual Siswa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Opsional untuk export PDF dan OCR tulisan tangan -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <style>
+    :root {
+      --bg-desk: #e6dfd3;
+      --bg-desk-pattern: #dcd3c4;
+      --paper-bg: #fffdf9;
+      --paper-shadow: 0 20px 45px rgba(28, 22, 16, 0.22);
+      --spine-color: #2c2623;
+      --accent: #2563eb;
+      --toolbar-bg: rgba(255, 255, 255, 0.94);
+      --border: rgba(0, 0, 0, 0.12);
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-desk);
+      background-image: radial-gradient(var(--bg-desk-pattern) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* ===== TOP BAR ===== */
+    .topbar {
+      height: 56px;
+      background: var(--toolbar-bg);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 8px;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .topbar-group::-webkit-scrollbar { display: none; }
+
+    .brand {
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      padding-right: 8px;
+      border-right: 1px solid var(--border);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover { background: #f3f4f6; }
+    .btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn.primary {
+      background: #111827;
+      color: #fff;
+      border-color: #111827;
+    }
+    .btn.primary:hover { background: #374151; }
+    .btn.icon-only { width: 34px; padding: 0; }
+
+    /* ===== STAGE / ZOOM VIEWPORT ===== */
+    .stage {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .zoom-wrapper {
+      transform-origin: center center;
+      transition: transform 0.18s ease-out;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ===== BOOK CONTAINER ===== */
+    .book-scene {
+      perspective: 2200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .book {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    /* COVER VIEW */
+    .cover-wrapper {
+      position: relative;
+      width: 440px;
+      max-width: 90vw;
+      height: 600px;
+      max-height: 76vh;
+      transform-style: preserve-3d;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+      transform-origin: left center;
+      z-index: 30;
+    }
+
+    .cover-wrapper.flipping-open {
+      transform: rotateY(-105deg) translateX(-30px) scale(0.98);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .cover-wrapper.closing-in {
+      animation: closeCoverIn 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes closeCoverIn {
+      from { transform: rotateY(-95deg) translateX(-24px) scale(0.95); opacity: 0; }
+      to { transform: rotateY(0deg) translateX(0) scale(1); opacity: 1; }
+    }
+
+    .cover {
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 6px 20px 20px 6px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3), inset 14px 0 24px rgba(0,0,0,0.22);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 36px 32px 32px 46px;
+      color: #fff;
+      overflow: hidden;
+      background-color: #1e3a8a;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .cover::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 18px;
+      background: rgba(0, 0, 0, 0.28);
+      border-right: 1px solid rgba(255,255,255,0.18);
+    }
+
+    .cover-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(0,0,0,0.22));
+      pointer-events: none;
+    }
+
+    .cover-top, .cover-center, .cover-bottom {
+      position: relative;
+      z-index: 2;
+    }
+
+    .cover-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(4px);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .cover-title-input, .cover-sub-input, .cover-owner-input {
+      width: 100%;
+      background: transparent;
+      border: 1px dashed transparent;
+      color: inherit;
+      font-family: inherit;
+      outline: none;
+      border-radius: 6px;
+      padding: 4px 6px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .cover-title-input:hover, .cover-sub-input:hover, .cover-owner-input:hover,
+    .cover-title-input:focus, .cover-sub-input:focus, .cover-owner-input:focus {
+      border-color: rgba(255,255,255,0.6);
+      background: rgba(0,0,0,0.15);
+    }
+
+    .cover-title-input {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-bottom: 8px;
+    }
+    .cover-sub-input {
+      font-size: 15px;
+      opacity: 0.9;
+    }
+    .cover-owner-box {
+      background: rgba(255,255,255,0.16);
+      backdrop-filter: blur(6px);
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+    .cover-owner-label {
+      font-size: 11px;
+      opacity: 0.85;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+      padding-left: 6px;
+    }
+    .cover-owner-input {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .cover-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .cover-sticker {
+      position: absolute;
+      font-size: 46px;
+      cursor: move;
+      z-index: 3;
+      user-select: none;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.25));
+    }
+
+    /* ===== OPEN BOOK SPREAD ===== */
+    .spread {
+      display: none;
+      position: relative;
+      background: var(--spine-color);
+      padding: 10px;
+      border-radius: 14px;
+      box-shadow: var(--paper-shadow);
+      gap: 2px;
+    }
+    .spread.open {
+      display: flex;
+      animation: fadeBookIn 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes fadeBookIn {
+      from { opacity: 0; transform: translateX(24px) scale(0.95); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    .spread.turning-next .page-wrapper.right {
+      animation: flipPageNext 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: left center;
+    }
+    .spread.turning-prev .page-wrapper.left {
+      animation: flipPagePrev 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: right center;
+    }
+    @keyframes flipPageNext {
+      0% { transform: rotateY(-38deg); opacity: 0.4; }
+      100% { transform: rotateY(0deg); opacity: 1; }
+    }
+    @keyframes flipPagePrev {
+      0% { transform: rotateY(38deg); opacity: 0.4; }
+      100% { transform: rotateY(0deg); opacity: 1; }
+    }
+
+    .page-wrapper {
+      position: relative;
+      width: 480px;
+      height: 620px;
+      background: var(--paper-bg);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .page-wrapper.left {
+      border-radius: 6px 2px 2px 6px;
+      box-shadow: inset -14px 0 22px -12px rgba(0,0,0,0.18);
+    }
+    .page-wrapper.right {
+      border-radius: 2px 6px 6px 2px;
+      box-shadow: inset 14px 0 22px -12px rgba(0,0,0,0.18);
+    }
+
+    .page-wrapper.active-page {
+      outline: 2.5px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    /* Paper styles */
+    .paper-plain { background: #fffdf9; }
+    .paper-lined {
+      background-color: #fffdf9;
+      background-image: linear-gradient(to bottom, transparent 31px, #dbe4f0 32px);
+      background-size: 100% 32px;
+    }
+    .paper-grid {
+      background-color: #fffdf9;
+      background-image:
+        linear-gradient(to right, #e5e7eb 1px, transparent 1px),
+        linear-gradient(to bottom, #e5e7eb 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .paper-dot {
+      background-color: #fffdf9;
+      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+      background-size: 22px 22px;
+    }
+
+    .page-header {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .draw-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      touch-action: none;
+    }
+
+    .objects-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Mode handling */
+    .mode-select .draw-canvas { pointer-events: none; }
+    .mode-select .obj-item { pointer-events: auto; }
+    .mode-pen .draw-canvas,
+    .mode-highlighter .draw-canvas,
+    .mode-eraser .draw-canvas { pointer-events: auto; cursor: crosshair; }
+    .mode-pen .obj-item,
+    .mode-highlighter .obj-item,
+    .mode-eraser .obj-item { pointer-events: none; }
+
+    /* Draggable objects on page */
+    .obj-item {
+      position: absolute;
+      border: 1.5px solid transparent;
+      border-radius: 6px;
+      min-width: 60px;
+      min-height: 28px;
+      cursor: move;
+      user-select: text;
+    }
+    .obj-item.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+
+    .obj-controls {
+      display: none;
+      position: absolute;
+      top: -28px;
+      right: 0;
+      background: #111827;
+      color: #fff;
+      border-radius: 6px;
+      padding: 2px 4px;
+      gap: 4px;
+      font-size: 11px;
+      z-index: 30;
+    }
+    .obj-item.selected .obj-controls { display: flex; }
+    .obj-ctrl-btn {
+      background: transparent;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      padding: 2px 5px;
+      font-size: 11px;
+    }
+    .obj-ctrl-btn:hover { color: #93c5fd; }
+
+    .obj-text-content {
+      outline: none;
+      padding: 6px 8px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #111827;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-width: 80px;
+      min-height: 28px;
+      cursor: text;
+    }
+    .mode-text .objects-layer {
+      pointer-events: auto;
+      cursor: text;
+    }
+    .mode-text .draw-canvas {
+      pointer-events: none;
+    }
+
+    .obj-sticky {
+      background: #fef08a;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+      border-radius: 4px;
+      padding: 8px 10px;
+      min-width: 140px;
+      min-height: 110px;
+      font-family: 'Caveat', cursive;
+      font-size: 20px;
+      line-height: 1.25;
+      color: #422006;
+    }
+
+    .obj-image img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .resize-handle {
+      display: none;
+      position: absolute;
+      right: -5px;
+      bottom: -5px;
+      width: 12px;
+      height: 12px;
+      background: var(--accent);
+      border: 2px solid #fff;
+      border-radius: 50%;
+      cursor: nwse-resize;
+      z-index: 25;
+    }
+    .obj-item.selected .resize-handle { display: block; }
+
+    /* ===== BOTTOM TOOL DOCK ===== */
+    .bottombar {
+      min-height: 58px;
+      background: var(--toolbar-bg);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+    .color-dot.active {
+      box-shadow: 0 0 0 2px var(--accent);
+      transform: scale(1.1);
+    }
+
+    .page-indicator {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 90px;
+      text-align: center;
+    }
+
+    /* ===== MODAL ===== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+      animation: modalPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes modalPopIn {
+      from { opacity: 0; transform: scale(0.92) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .btn.danger {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+    .btn.danger:hover { background: #b91c1c; }
+    .modal h3 { margin: 0 0 12px; font-size: 17px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
+    .color-palette { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sticker-picker { display: flex; gap: 8px; flex-wrap: wrap; font-size: 24px; }
+    .sticker-opt {
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .sticker-opt:hover { background: #f3f4f6; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 300;
+    }
+    .toast.show { opacity: 1; }
+
+    /* ===== RESPONSIVE MOBILE (1 PAGE PORTRAIT) ===== */
+    @media (max-width: 960px) {
+      .spread {
+        padding: 6px;
+      }
+      .page-wrapper {
+        width: 92vw;
+        max-width: 440px;
+        height: 64vh;
+        min-height: 460px;
+      }
+      .page-wrapper.right {
+        display: none;
+      }
+      .page-wrapper.left {
+        border-radius: 8px;
+        box-shadow: none;
+      }
+      .brand span { display: none; }
+    }
+  </style>
+</head>
+<body class="mode-pen">
+
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <div class="brand">📓 <span>Buku Catatan Virtual</span></div>
+      <button class="btn" id="btnToggleCover" title="Kembali ke Sampul">Sampul</button>
+      <button class="btn" id="btnCustomizeCover" title="Ubah Desain Sampul">🎨 Edit Sampul</button>
+    </div>
+
+    <div class="topbar-group">
+      <button class="btn icon-only" id="btnZoomOut" title="Zoom Out">−</button>
+      <span id="zoomLabel" style="font-size:12px;font-weight:600;min-width:42px;text-align:center;">100%</span>
+      <button class="btn icon-only" id="btnZoomIn" title="Zoom In">+</button>
+      <button class="btn" id="btnZoomReset" title="Reset Zoom">Reset</button>
+    </div>
+
+    <div class="topbar-group">
+      <button class="btn" id="btnSaveJson" title="Simpan ke file JSON">💾 Save JSON</button>
+      <button class="btn" id="btnLoadJson" title="Buka file JSON">📂 Buka JSON</button>
+      <input type="file" id="jsonFileInput" accept=".json" style="display:none" />
+      <button class="btn" id="btnExportPdf" title="Download PDF">📄 PDF</button>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE -->
+  <main class="stage" id="stage">
+    <div class="zoom-wrapper" id="zoomWrapper">
+      <div class="book-scene">
+
+        <!-- COVER VIEW -->
+        <div class="cover-wrapper" id="coverWrapper">
+          <div class="cover" id="bookCover">
+            <div class="cover-overlay"></div>
+            <div class="cover-top">
+              <span class="cover-badge">Catatan Digital</span>
+            </div>
+
+            <div class="cover-center">
+              <input type="text" id="coverTitle" class="cover-title-input" value="Buku Catatan Matematika" aria-label="Judul Buku" />
+              <input type="text" id="coverSub" class="cover-sub-input" value="Semester Genap • Kelas X" aria-label="Subjudul" />
+            </div>
+
+            <div class="cover-bottom">
+              <div class="cover-owner-box">
+                <div class="cover-owner-label">Nama Siswa</div>
+                <input type="text" id="coverOwner" class="cover-owner-input" value="Nama Kamu" aria-label="Nama Pemilik" />
+              </div>
+              <div class="cover-actions">
+                <button class="btn primary" id="btnOpenBook" style="flex:1;">📖 Buka Buku →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OPEN BOOK SPREAD -->
+        <div class="spread" id="bookSpread">
+          <!-- LEFT PAGE -->
+          <div class="page-wrapper left paper-lined active-page" id="leftPageWrap" data-side="left">
+            <div class="page-header">
+              <span id="leftPageTitle">Halaman 1</span>
+              <span id="leftPaperTag">Bergaris</span>
+            </div>
+            <canvas class="draw-canvas" id="leftCanvas"></canvas>
+            <div class="objects-layer" id="leftObjects"></div>
+          </div>
+
+          <!-- RIGHT PAGE -->
+          <div class="page-wrapper right paper-lined" id="rightPageWrap" data-side="right">
+            <div class="page-header">
+              <span id="rightPageTitle">Halaman 2</span>
+              <span id="rightPaperTag">Bergaris</span>
+            </div>
+            <canvas class="draw-canvas" id="rightCanvas"></canvas>
+            <div class="objects-layer" id="rightObjects"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM TOOLBAR -->
+  <footer class="bottombar" id="bottomBar" style="display:none;">
+    <button class="btn" id="btnPrevPage">←</button>
+    <span class="page-indicator" id="pageIndicator">Hal 1–2</span>
+    <button class="btn" id="btnNextPage">→</button>
+    <button class="btn" id="btnAddPage" title="Tambah Halaman Baru">+ Hal</button>
+
+    <div class="divider"></div>
+
+    <button class="btn" data-tool="select" title="Pilih & Geser Objek">🖐️ Pilih</button>
+    <button class="btn active" data-tool="pen" title="Pena">✏️ Pena</button>
+    <button class="btn" data-tool="highlighter" title="Stabilo">🖍️ Stabilo</button>
+    <button class="btn" data-tool="eraser" title="Penghapus">🧹 Hapus</button>
+
+    <div class="divider"></div>
+
+    <div style="display:flex;align-items:center;gap:5px;">
+      <div class="color-dot active" data-color="#111827" style="background:#111827"></div>
+      <div class="color-dot" data-color="#2563eb" style="background:#2563eb"></div>
+      <div class="color-dot" data-color="#dc2626" style="background:#dc2626"></div>
+      <div class="color-dot" data-color="#16a34a" style="background:#16a34a"></div>
+      <div class="color-dot" data-color="#facc15" style="background:#facc15"></div>
+    </div>
+
+    <input type="range" id="penSize" min="1" max="20" value="3" style="width:68px;" title="Ketebalan Pena" />
+
+    <div class="divider"></div>
+
+    <button class="btn" id="btnAddText" title="Tambah Teks Ketikan">T Teks</button>
+    <button class="btn" id="btnAddSticky" title="Tambah Sticky Note">📝 Note</button>
+    <button class="btn" id="btnAddImage" title="Upload / Tempel Screenshot">🖼️ Gambar</button>
+    <input type="file" id="imgFileInput" accept="image/*" style="display:none" />
+    <button class="btn" id="btnOcr" title="Ubah Tulisan Tangan di Halaman Aktif jadi Teks">🔤 Jadi Teks</button>
+
+    <div class="divider"></div>
+
+    <select id="paperStyleSelect" class="btn" style="padding-right:6px;" title="Jenis Kertas">
+      <option value="paper-plain">Polos</option>
+      <option value="paper-lined" selected>Bergaris</option>
+      <option value="paper-grid">Kotak</option>
+      <option value="paper-dot">Titik</option>
+    </select>
+
+    <button class="btn icon-only" id="btnUndo" title="Undo Coretan">↩️</button>
+    <button class="btn icon-only" id="btnClearDraw" title="Bersihkan Semua Isi Halaman Aktif">🗑️</button>
+  </footer>
+
+  <!-- MODAL EDIT SAMPUL -->
+  <div class="modal-backdrop" id="coverModal">
+    <div class="modal">
+      <h3>Kustomisasi Sampul</h3>
+      <div class="field">
+        <label>Warna Sampul</label>
+        <div class="color-palette" id="coverColorPalette">
+          <div class="color-dot" data-bg="#1e3a8a" style="background:#1e3a8a;width:30px;height:30px;"></div>
+          <div class="color-dot" data-bg="#065f46" style="background:#065f46;width:30px;height:30px;"></div>
+          <div class="color-dot" data-bg="#7c2d12" style="background:#7c2d12;width:30px;height:30px;"></div>
+          <div class="color-dot" data-bg="#4c1d95" style="background:#4c1d95;width:30px;height:30px;"></div>
+          <div class="color-dot" data-bg="#1f2937" style="background:#1f2937;width:30px;height:30px;"></div>
+          <div class="color-dot" data-bg="#be123c" style="background:#be123c;width:30px;height:30px;"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Atau Upload Gambar Sampul</label>
+        <input type="file" id="coverImgInput" accept="image/*" style="font-size:12px;" />
+      </div>
+      <div class="field">
+        <label>Tambah Aksesori / Stiker di Sampul</label>
+        <div class="sticker-picker">
+          <span class="sticker-opt" data-sticker="⭐">⭐</span>
+          <span class="sticker-opt" data-sticker="📚">📚</span>
+          <span class="sticker-opt" data-sticker="🚀">🚀</span>
+          <span class="sticker-opt" data-sticker="🎨">🎨</span>
+          <span class="sticker-opt" data-sticker="🧮">🧮</span>
+          <span class="sticker-opt" data-sticker="🌸">🌸</span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button class="btn" id="btnRemoveCoverImg">Reset Gambar</button>
+        <button class="btn primary" id="btnCloseCoverModal">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI KUSTOM -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal" style="max-width:340px;">
+      <h3 id="confirmTitle" style="margin-bottom:8px;">Konfirmasi</h3>
+      <p id="confirmMessage" style="margin:0 0 18px;font-size:13.5px;color:var(--text-muted);line-height:1.5;"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" id="btnConfirmCancel">Batal</button>
+        <button class="btn danger" id="btnConfirmOk">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'buku_catatan_virtual_v1';
+
+    let state = {
+      cover: {
+        title: 'Buku Catatan Matematika',
+        sub: 'Semester Genap • Kelas X',
+        owner: 'Nama Kamu',
+        color: '#1e3a8a',
+        bgImage: '',
+        stickers: []
+      },
+      pages: [
+        createEmptyPage('paper-lined'),
+        createEmptyPage('paper-lined')
+      ],
+      spreadIndex: 0 // index halaman kiri saat landscape, atau index halaman aktif saat mobile
+    };
+
+    let currentTool = 'pen';
+    let currentColor = '#111827';
+    let currentSize = 3;
+    let activeSide = 'left'; // 'left' atau 'right'
+    let zoomLevel = 1;
+    let undoStack = { left: [], right: [] };
+    let isDrawing = false;
+    let activeCanvas = null;
+    let activeCtx = null;
+    let lastPos = { x: 0, y: 0 };
+
+    function createEmptyPage(paper = 'paper-lined') {
+      return {
+        paper,
+        drawing: '', // dataURL PNG
+        objects: []  // { id, type: 'text'|'sticky'|'image', x, y, w, content }
+      };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    // ===== INDEXEDDB STORAGE =====
+    const DB_NAME = 'BukuCatatanVirtualDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'notebookState';
+    let dbPromise = null;
+
+    function openDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+      return dbPromise;
+    }
+
+    let saveTimer = null;
+    function saveState() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        try {
+          const db = await openDB();
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(state, STORAGE_KEY);
+        } catch (e) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (err) {
+            showToast('Gagal menyimpan. Gunakan Save JSON sebagai backup.');
+          }
+        }
+      }, 250);
+    }
+
+    async function loadState() {
+      try {
+        const db = await openDB();
+        const data = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(STORAGE_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (data && Array.isArray(data.pages) && data.pages.length >= 1) {
+          state = data;
+          return;
+        }
+      } catch (e) {}
+      // Fallback / migrasi dari localStorage lama
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.pages) && parsed.pages.length >= 1) {
+            state = parsed;
+            saveState();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function isMobileView() {
+      return window.innerWidth <= 960;
+    }
+
+    // ===== COVER LOGIC =====
+    function renderCover() {
+      const coverEl = document.getElementById('bookCover');
+      coverEl.style.backgroundColor = state.cover.color || '#1e3a8a';
+      coverEl.style.backgroundImage = state.cover.bgImage ? `url(${state.cover.bgImage})` : 'none';
+      document.getElementById('coverTitle').value = state.cover.title;
+      document.getElementById('coverSub').value = state.cover.sub;
+      document.getElementById('coverOwner').value = state.cover.owner;
+
+      coverEl.querySelectorAll('.cover-sticker').forEach(el => el.remove());
+      (state.cover.stickers || []).forEach(st => {
+        const div = document.createElement('div');
+        div.className = 'cover-sticker';
+        div.textContent = st.emoji;
+        div.style.left = st.x + 'px';
+        div.style.top = st.y + 'px';
+        div.title = 'Geser atau klik ganda untuk hapus';
+        makeStickerDraggable(div, st);
+        div.addEventListener('dblclick', () => {
+          state.cover.stickers = state.cover.stickers.filter(s => s.id !== st.id);
+          saveState();
+          renderCover();
+        });
+        coverEl.appendChild(div);
+      });
+    }
+
+    function makeStickerDraggable(el, st) {
+      let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+      el.addEventListener('pointerdown', e => {
+        dragging = true;
+        sx = e.clientX; sy = e.clientY;
+        ox = st.x; oy = st.y;
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        st.x = Math.max(10, Math.min(380, ox + (e.clientX - sx) / zoomLevel));
+        st.y = Math.max(10, Math.min(540, oy + (e.clientY - sy) / zoomLevel));
+        el.style.left = st.x + 'px';
+        el.style.top = st.y + 'px';
+      });
+      el.addEventListener('pointerup', () => {
+        if (dragging) { dragging = false; saveState(); }
+      });
+    }
+
+    // ===== PAGE RENDERING =====
+    function getPageIndex(side) {
+      if (isMobileView()) return state.spreadIndex;
+      return side === 'left' ? state.spreadIndex : state.spreadIndex + 1;
+    }
+
+    function paperLabel(cls) {
+      return {
+        'paper-plain': 'Polos',
+        'paper-lined': 'Bergaris',
+        'paper-grid': 'Kotak',
+        'paper-dot': 'Titik'
+      }[cls] || 'Bergaris';
+    }
+
+    function ensureCanvasSize(canvas, pageData) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(100, Math.round(rect.width));
+      const h = Math.max(100, Math.round(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      if (pageData && pageData.drawing) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0, w, h);
+        img.src = pageData.drawing;
+      }
+    }
+
+    function renderSide(side) {
+      const idx = getPageIndex(side);
+      const wrap = document.getElementById(side === 'left' ? 'leftPageWrap' : 'rightPageWrap');
+      const titleEl = document.getElementById(side === 'left' ? 'leftPageTitle' : 'rightPageTitle');
+      const tagEl = document.getElementById(side === 'left' ? 'leftPaperTag' : 'rightPaperTag');
+      const canvas = document.getElementById(side === 'left' ? 'leftCanvas' : 'rightCanvas');
+      const objLayer = document.getElementById(side === 'left' ? 'leftObjects' : 'rightObjects');
+
+      if (!state.pages[idx]) state.pages[idx] = createEmptyPage('paper-lined');
+      const page = state.pages[idx];
+
+      wrap.classList.remove('paper-plain', 'paper-lined', 'paper-grid', 'paper-dot');
+      wrap.classList.add(page.paper || 'paper-lined');
+      titleEl.textContent = `Halaman ${idx + 1}`;
+      tagEl.textContent = paperLabel(page.paper);
+
+      wrap.classList.toggle('active-page', activeSide === side);
+
+      ensureCanvasSize(canvas, page);
+      renderObjects(objLayer, page, side);
+    }
+
+    function renderSpread() {
+      renderSide('left');
+      if (!isMobileView()) {
+        if (!state.pages[state.spreadIndex + 1]) {
+          state.pages[state.spreadIndex + 1] = createEmptyPage('paper-lined');
+        }
+        renderSide('right');
+      }
+      const ind = document.getElementById('pageIndicator');
+      if (isMobileView()) {
+        ind.textContent = `Hal ${state.spreadIndex + 1} / ${state.pages.length}`;
+      } else {
+        ind.textContent = `Hal ${state.spreadIndex + 1}–${state.spreadIndex + 2} / ${state.pages.length}`;
+      }
+      const activePage = state.pages[getPageIndex(activeSide)];
+      if (activePage) {
+        document.getElementById('paperStyleSelect').value = activePage.paper || 'paper-lined';
+      }
+    }
+
+    function renderObjects(layer, page, side) {
+      layer.innerHTML = '';
+      (page.objects || []).forEach(obj => {
+        const item = document.createElement('div');
+        item.className = 'obj-item';
+        item.style.left = obj.x + 'px';
+        item.style.top = obj.y + 'px';
+        if (obj.w) item.style.width = obj.w + 'px';
+
+        // controls
+        const ctrls = document.createElement('div');
+        ctrls.className = 'obj-controls';
+        const delBtn = document.createElement('button');
+        delBtn.className = 'obj-ctrl-btn';
+        delBtn.textContent = 'Hapus';
+        delBtn.addEventListener('pointerdown', e => {
+          e.stopPropagation();
+        });
+        delBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          page.objects = page.objects.filter(o => o.id !== obj.id);
+          saveState();
+          renderSide(side);
+        });
+        ctrls.appendChild(delBtn);
+        item.appendChild(ctrls);
+
+        if (obj.type === 'text' || obj.type === 'sticky') {
+          const content = document.createElement('div');
+          content.className = obj.type === 'sticky' ? 'obj-sticky' : 'obj-text-content';
+          content.contentEditable = true;
+          content.innerText = obj.content || (obj.type === 'sticky' ? 'Catatan...' : '');
+          content.addEventListener('input', () => {
+            obj.content = content.innerText;
+            saveState();
+          });
+          content.addEventListener('pointerdown', e => {
+            selectObject(item);
+            activeSide = side;
+            updateActiveHighlight();
+            e.stopPropagation();
+          });
+          item.appendChild(content);
+        } else if (obj.type === 'image') {
+          item.classList.add('obj-image');
+          const img = document.createElement('img');
+          img.src = obj.content;
+          item.appendChild(img);
+        }
+
+        const handle = document.createElement('div');
+        handle.className = 'resize-handle';
+        item.appendChild(handle);
+
+        makeObjectInteractive(item, handle, obj, side);
+        layer.appendChild(item);
+      });
+    }
+
+    function selectObject(el) {
+      document.querySelectorAll('.obj-item').forEach(i => i.classList.remove('selected'));
+      if (el) el.classList.add('selected');
+    }
+
+    function makeObjectInteractive(item, handle, obj, side) {
+      let dragging = false, resizing = false;
+      let sx = 0, sy = 0, ox = 0, oy = 0, ow = 0;
+
+      item.addEventListener('pointerdown', e => {
+        if (e.target === handle || e.target.closest('.obj-controls')) return;
+        if (currentTool !== 'select') return;
+        activeSide = side;
+        updateActiveHighlight();
+        selectObject(item);
+        dragging = true;
+        sx = e.clientX; sy = e.clientY;
+        ox = obj.x; oy = obj.y;
+        item.setPointerCapture(e.pointerId);
+      });
+
+      item.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        obj.x = ox + (e.clientX - sx) / zoomLevel;
+        obj.y = oy + (e.clientY - sy) / zoomLevel;
+        item.style.left = obj.x + 'px';
+        item.style.top = obj.y + 'px';
+      });
+
+      item.addEventListener('pointerup', () => {
+        if (dragging) { dragging = false; saveState(); }
+      });
+
+      handle.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        resizing = true;
+        sx = e.clientX;
+        ow = item.getBoundingClientRect().width / zoomLevel;
+        handle.setPointerCapture(e.pointerId);
+      });
+
+      handle.addEventListener('pointermove', e => {
+        if (!resizing) return;
+        obj.w = Math.max(70, ow + (e.clientX - sx) / zoomLevel);
+        item.style.width = obj.w + 'px';
+      });
+
+      handle.addEventListener('pointerup', () => {
+        if (resizing) { resizing = false; saveState(); }
+      });
+    }
+
+    function updateActiveHighlight() {
+      document.getElementById('leftPageWrap').classList.toggle('active-page', activeSide === 'left');
+      document.getElementById('rightPageWrap').classList.toggle('active-page', activeSide === 'right');
+      const p = state.pages[getPageIndex(activeSide)];
+      if (p) document.getElementById('paperStyleSelect').value = p.paper || 'paper-lined';
+    }
+
+    // ===== DRAWING ENGINE =====
+    function getPointerPos(canvas, e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) / zoomLevel,
+        y: (e.clientY - rect.top) / zoomLevel
+      };
+    }
+
+    function setupCanvasDrawing(canvas, side) {
+      canvas.addEventListener('pointerdown', e => {
+        activeSide = side;
+        updateActiveHighlight();
+        if (currentTool === 'select') return;
+        isDrawing = true;
+        activeCanvas = canvas;
+        activeCtx = canvas.getContext('2d');
+        const idx = getPageIndex(side);
+        if (!state.pages[idx]) state.pages[idx] = createEmptyPage();
+        undoStack[side].push(canvas.toDataURL('image/png'));
+        if (undoStack[side].length > 20) undoStack[side].shift();
+
+        lastPos = getPointerPos(canvas, e);
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (!isDrawing || activeCanvas !== canvas) return;
+        const pos = getPointerPos(canvas, e);
+        activeCtx.save();
+        activeCtx.lineCap = 'round';
+        activeCtx.lineJoin = 'round';
+
+        if (currentTool === 'eraser') {
+          activeCtx.globalCompositeOperation = 'destination-out';
+          activeCtx.lineWidth = currentSize * 5;
+        } else if (currentTool === 'highlighter') {
+          activeCtx.globalCompositeOperation = 'multiply';
+          activeCtx.strokeStyle = currentColor;
+          activeCtx.globalAlpha = 0.25;
+          activeCtx.lineWidth = currentSize * 5;
+        } else {
+          activeCtx.globalCompositeOperation = 'source-over';
+          activeCtx.strokeStyle = currentColor;
+          activeCtx.globalAlpha = 1;
+          activeCtx.lineWidth = currentSize;
+        }
+
+        activeCtx.beginPath();
+        activeCtx.moveTo(lastPos.x, lastPos.y);
+        activeCtx.lineTo(pos.x, pos.y);
+        activeCtx.stroke();
+        activeCtx.restore();
+        lastPos = pos;
+      });
+
+      const endDraw = () => {
+        if (!isDrawing || activeCanvas !== canvas) return;
+        isDrawing = false;
+        const idx = getPageIndex(side);
+        state.pages[idx].drawing = canvas.toDataURL('image/png');
+        saveState();
+      };
+      canvas.addEventListener('pointerup', endDraw);
+      canvas.addEventListener('pointercancel', endDraw);
+    }
+
+    // ===== IMAGE COMPRESSION =====
+    function compressAndAddImage(file) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 600;
+          const scale = Math.min(1, maxW / img.width);
+          const c = document.createElement('canvas');
+          c.width = img.width * scale;
+          c.height = img.height * scale;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL('image/jpeg', 0.78);
+
+          const page = state.pages[getPageIndex(activeSide)];
+          page.objects.push({
+            id: Date.now() + Math.random(),
+            type: 'image',
+            x: 40,
+            y: 60,
+            w: 220,
+            content: dataUrl
+          });
+          setTool('select');
+          saveState();
+          renderSide(activeSide);
+          showToast('Gambar ditambahkan! Gunakan mode Pilih untuk geser/ubah ukuran.');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ===== TOOLS & CONTROLS =====
+    function setTool(tool) {
+      currentTool = tool;
+      document.body.className = `mode-${tool}`;
+      document.querySelectorAll('[data-tool]').forEach(b => {
+        b.classList.toggle('active', b.dataset.tool === tool);
+      });
+    }
+
+    function applyZoom() {
+      document.getElementById('zoomWrapper').style.transform = `scale(${zoomLevel})`;
+      document.getElementById('zoomLabel').textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    // ===== EVENT LISTENERS =====
+    document.getElementById('btnOpenBook').addEventListener('click', () => {
+      const cw = document.getElementById('coverWrapper');
+      cw.classList.remove('closing-in');
+      cw.classList.add('flipping-open');
+      setTimeout(() => {
+        cw.style.display = 'none';
+        cw.classList.remove('flipping-open');
+        document.getElementById('bookSpread').classList.add('open');
+        document.getElementById('bottomBar').style.display = 'flex';
+        renderSpread();
+      }, 480);
+    });
+
+    document.getElementById('btnToggleCover').addEventListener('click', () => {
+      document.getElementById('bookSpread').classList.remove('open');
+      document.getElementById('bottomBar').style.display = 'none';
+      const cw = document.getElementById('coverWrapper');
+      cw.style.display = 'block';
+      cw.classList.remove('closing-in');
+      void cw.offsetWidth;
+      cw.classList.add('closing-in');
+      renderCover();
+    });
+
+    ['coverTitle', 'coverSub', 'coverOwner'].forEach(id => {
+      document.getElementById(id).addEventListener('input', e => {
+        const key = id === 'coverTitle' ? 'title' : id === 'coverSub' ? 'sub' : 'owner';
+        state.cover[key] = e.target.value;
+        saveState();
+      });
+    });
+
+    document.getElementById('btnCustomizeCover').addEventListener('click', () => {
+      document.getElementById('coverModal').classList.add('show');
+    });
+    document.getElementById('btnCloseCoverModal').addEventListener('click', () => {
+      document.getElementById('coverModal').classList.remove('show');
+    });
+    document.querySelectorAll('#coverColorPalette .color-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        state.cover.color = dot.dataset.bg;
+        saveState();
+        renderCover();
+      });
+    });
+    document.getElementById('coverImgInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        state.cover.bgImage = ev.target.result;
+        saveState();
+        renderCover();
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('btnRemoveCoverImg').addEventListener('click', () => {
+      state.cover.bgImage = '';
+      saveState();
+      renderCover();
+    });
+    document.querySelectorAll('.sticker-opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        state.cover.stickers.push({
+          id: Date.now() + Math.random(),
+          emoji: opt.dataset.sticker,
+          x: 180 + Math.random() * 60,
+          y: 100 + Math.random() * 120
+        });
+        saveState();
+        renderCover();
+        showToast('Stiker ditambahkan! Geser di sampul, klik 2x untuk hapus.');
+      });
+    });
+
+    // Zoom
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      zoomLevel = Math.min(2, +(zoomLevel + 0.1).toFixed(2));
+      applyZoom();
+    });
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      zoomLevel = Math.max(0.5, +(zoomLevel - 0.1).toFixed(2));
+      applyZoom();
+    });
+    document.getElementById('btnZoomReset').addEventListener('click', () => {
+      zoomLevel = 1;
+      applyZoom();
+    });
+
+    function triggerPageTurnAnim(dir) {
+      const spread = document.getElementById('bookSpread');
+      spread.classList.remove('turning-next', 'turning-prev');
+      void spread.offsetWidth;
+      spread.classList.add(dir === 'next' ? 'turning-next' : 'turning-prev');
+      setTimeout(() => spread.classList.remove('turning-next', 'turning-prev'), 600);
+    }
+
+    // Page navigation
+    document.getElementById('btnPrevPage').addEventListener('click', () => {
+      const step = isMobileView() ? 1 : 2;
+      if (state.spreadIndex - step >= 0) {
+        state.spreadIndex -= step;
+        saveState();
+        renderSpread();
+        triggerPageTurnAnim('prev');
+      }
+    });
+    document.getElementById('btnNextPage').addEventListener('click', () => {
+      const step = isMobileView() ? 1 : 2;
+      if (state.spreadIndex + step < state.pages.length) {
+        state.spreadIndex += step;
+        saveState();
+        renderSpread();
+        triggerPageTurnAnim('next');
+      } else {
+        showToast('Ini halaman terakhir. Klik "+ Hal" untuk menambah.');
+      }
+    });
+    document.getElementById('btnAddPage').addEventListener('click', () => {
+      const pStyle = document.getElementById('paperStyleSelect').value;
+      state.pages.push(createEmptyPage(pStyle));
+      if (!isMobileView() && state.pages.length % 2 !== 0) {
+        state.pages.push(createEmptyPage(pStyle));
+      }
+      state.spreadIndex = isMobileView() ? state.pages.length - 1 : state.pages.length - 2;
+      saveState();
+      renderSpread();
+      showToast('Halaman baru ditambahkan!');
+    });
+
+    // Tools
+    document.querySelectorAll('[data-tool]').forEach(btn => {
+      btn.addEventListener('click', () => setTool(btn.dataset.tool));
+    });
+    document.querySelectorAll('.bottombar .color-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('.bottombar .color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        currentColor = dot.dataset.color;
+      });
+    });
+    document.getElementById('penSize').addEventListener('input', e => {
+      currentSize = Number(e.target.value);
+    });
+
+    document.getElementById('btnAddText').addEventListener('click', () => {
+      setTool('text');
+      showToast('Klik di mana saja pada halaman untuk mulai mengetik.');
+    });
+
+    document.getElementById('btnAddSticky').addEventListener('click', () => {
+      const page = state.pages[getPageIndex(activeSide)];
+      page.objects.push({
+        id: Date.now() + Math.random(),
+        type: 'sticky',
+        x: 80,
+        y: 120,
+        w: 160,
+        content: 'Poin penting!'
+      });
+      setTool('select');
+      saveState();
+      renderSide(activeSide);
+    });
+
+    document.getElementById('btnAddImage').addEventListener('click', () => {
+      document.getElementById('imgFileInput').click();
+    });
+    document.getElementById('imgFileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) compressAndAddImage(file);
+      e.target.value = '';
+    });
+
+    // Paste screenshot Ctrl+V
+    window.addEventListener('paste', e => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.indexOf('image') !== -1) {
+          const file = item.getAsFile();
+          if (file) compressAndAddImage(file);
+          break;
+        }
+      }
+    });
+
+    // Paper style
+    document.getElementById('paperStyleSelect').addEventListener('change', e => {
+      const page = state.pages[getPageIndex(activeSide)];
+      page.paper = e.target.value;
+      saveState();
+      renderSide(activeSide);
+    });
+
+    // Undo & Clear
+    document.getElementById('btnUndo').addEventListener('click', () => {
+      const prev = undoStack[activeSide].pop();
+      if (!prev) return;
+      const page = state.pages[getPageIndex(activeSide)];
+      page.drawing = prev;
+      saveState();
+      renderSide(activeSide);
+    });
+
+    function customConfirm(message, title = 'Konfirmasi') {
+      return new Promise(resolve => {
+        const modal = document.getElementById('confirmModal');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        modal.classList.add('show');
+        const btnOk = document.getElementById('btnConfirmOk');
+        const btnCancel = document.getElementById('btnConfirmCancel');
+        const cleanup = result => {
+          modal.classList.remove('show');
+          btnOk.onclick = null;
+          btnCancel.onclick = null;
+          resolve(result);
+        };
+        btnOk.onclick = () => cleanup(true);
+        btnCancel.onclick = () => cleanup(false);
+      });
+    }
+
+    document.getElementById('btnClearDraw').addEventListener('click', async () => {
+      const ok = await customConfirm(
+        'Semua coretan pena, teks ketikan, sticky note, dan gambar di halaman aktif akan dihapus.',
+        'Bersihkan Halaman?'
+      );
+      if (!ok) return;
+      const idx = getPageIndex(activeSide);
+      if (!state.pages[idx]) state.pages[idx] = createEmptyPage();
+      const page = state.pages[idx];
+      const canvas = document.getElementById(activeSide === 'left' ? 'leftCanvas' : 'rightCanvas');
+      const ctx = canvas.getContext('2d');
+      try {
+        undoStack[activeSide].push(canvas.toDataURL('image/png'));
+        if (undoStack[activeSide].length > 20) undoStack[activeSide].shift();
+      } catch (e) {}
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+      page.drawing = '';
+      page.objects = [];
+      saveState();
+      renderSide(activeSide);
+      showToast('Halaman aktif telah dibersihkan.');
+    });
+
+    // Helper: ubah canvas transparan jadi hitam-di-atas-putih + crop area coretan
+    function prepareCanvasForOcr(srcCanvas) {
+      const w = srcCanvas.width;
+      const h = srcCanvas.height;
+      const tmp = document.createElement('canvas');
+      tmp.width = w;
+      tmp.height = h;
+      const tctx = tmp.getContext('2d');
+      tctx.fillStyle = '#ffffff';
+      tctx.fillRect(0, 0, w, h);
+      tctx.drawImage(srcCanvas, 0, 0);
+
+      const imgData = tctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      let minX = w, minY = h, maxX = 0, maxY = 0, hasInk = false;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          // Grayscale & tingkatkan kontras agar tinta tipis terbaca tegas
+          const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (gray < 235) {
+            hasInk = true;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            // Gelapkan tinta untuk OCR lebih akurat
+            const val = gray < 180 ? 0 : 255;
+            data[i] = data[i + 1] = data[i + 2] = val;
+          } else {
+            data[i] = data[i + 1] = data[i + 2] = 255;
+          }
+        }
+      }
+      tctx.putImageData(imgData, 0, 0);
+      if (!hasInk) return null;
+
+      const pad = 32;
+      const cx = Math.max(0, minX - pad);
+      const cy = Math.max(0, minY - pad);
+      const cw = Math.min(w - cx, (maxX - minX) + pad * 2);
+      const ch = Math.min(h - cy, (maxY - minY) + pad * 2);
+
+      const cropped = document.createElement('canvas');
+      cropped.width = cw;
+      cropped.height = ch;
+      cropped.getContext('2d').drawImage(tmp, cx, cy, cw, ch, 0, 0, cw, ch);
+
+      const dpr = window.devicePixelRatio || 1;
+      return {
+        dataUrl: cropped.toDataURL('image/png'),
+        x: Math.max(16, Math.round(cx / dpr)),
+        y: Math.max(24, Math.round(cy / dpr))
+      };
+    }
+
+    // OCR Handwriting to Text
+    document.getElementById('btnOcr').addEventListener('click', async () => {
+      const canvas = document.getElementById(activeSide === 'left' ? 'leftCanvas' : 'rightCanvas');
+      if (typeof Tesseract === 'undefined') {
+        showToast('Fitur OCR membutuhkan koneksi internet untuk memuat Tesseract.js.');
+        return;
+      }
+      const prepared = prepareCanvasForOcr(canvas);
+      if (!prepared) {
+        showToast('Tidak ada coretan pena di halaman aktif.');
+        return;
+      }
+      showToast('Membaca tulisan tangan... mohon tunggu sebentar.');
+      try {
+        const result = await Tesseract.recognize(prepared.dataUrl, 'eng+ind', {
+          tessedit_pageseg_mode: '6'
+        });
+        const text = (result.data.text || '').trim();
+        if (!text) {
+          showToast('Tulisan belum terbaca jelas. Coba tulis lebih besar & tegas.');
+          return;
+        }
+        const page = state.pages[getPageIndex(activeSide)];
+        // Simpan ke undo agar coretan tetap bisa dikembalikan jika perlu
+        undoStack[activeSide].push(canvas.toDataURL('image/png'));
+        // Hapus coretan lama lalu ganti dengan objek teks ketikan di posisi yang sama
+        page.drawing = '';
+        page.objects.push({
+          id: Date.now() + Math.random(),
+          type: 'text',
+          x: prepared.x,
+          y: prepared.y,
+          w: Math.max(140, Math.min(340, text.length * 14)),
+          content: text
+        });
+        setTool('select');
+        saveState();
+        renderSide(activeSide);
+        showToast(`Berhasil diubah menjadi teks: "${text}"`);
+      } catch (err) {
+        showToast('Gagal membaca teks. Pastikan internet aktif.');
+      }
+    });
+
+    // Save / Load JSON
+    document.getElementById('btnSaveJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeName = (state.cover.title || 'buku-catatan').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      a.download = `${safeName}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Progres berhasil disimpan sebagai file JSON!');
+    });
+
+    document.getElementById('btnLoadJson').addEventListener('click', () => {
+      document.getElementById('jsonFileInput').click();
+    });
+    document.getElementById('jsonFileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.pages)) {
+            state = parsed;
+            saveState();
+            renderCover();
+            if (document.getElementById('bookSpread').classList.contains('open')) {
+              renderSpread();
+            }
+            showToast('File JSON berhasil dimuat!');
+          } else {
+            showToast('Format file JSON tidak valid.');
+          }
+        } catch (err) {
+          showToast('Gagal membaca file JSON.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Export PDF
+    document.getElementById('btnExportPdf').addEventListener('click', async () => {
+      if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
+        showToast('Fitur PDF membutuhkan koneksi internet.');
+        return;
+      }
+      showToast('Menyiapkan file PDF...');
+      const target = document.getElementById('bookSpread').classList.contains('open')
+        ? document.getElementById('bookSpread')
+        : document.getElementById('bookCover');
+      const canvas = await html2canvas(target, { scale: 2, useCORS: true });
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: canvas.width > canvas.height ? 'l' : 'p',
+        unit: 'px',
+        format: [canvas.width, canvas.height]
+      });
+      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+      pdf.save('catatan-siswa.pdf');
+      showToast('PDF berhasil diunduh!');
+    });
+
+    // Click page to set active
+    document.getElementById('leftPageWrap').addEventListener('pointerdown', () => {
+      activeSide = 'left';
+      updateActiveHighlight();
+    });
+    document.getElementById('rightPageWrap').addEventListener('pointerdown', () => {
+      activeSide = 'right';
+      updateActiveHighlight();
+    });
+
+    // Click anywhere on page in 'text' mode to add a blank text box at that position
+    ['left', 'right'].forEach(side => {
+      const layer = document.getElementById(side === 'left' ? 'leftObjects' : 'rightObjects');
+      layer.addEventListener('click', e => {
+        if (currentTool !== 'text') return;
+        if (e.target !== layer) return;
+        const rect = layer.getBoundingClientRect();
+        const x = Math.max(8, (e.clientX - rect.left) / zoomLevel);
+        const y = Math.max(8, (e.clientY - rect.top) / zoomLevel);
+        const idx = getPageIndex(side);
+        if (!state.pages[idx]) state.pages[idx] = createEmptyPage();
+        const newObj = {
+          id: Date.now() + Math.random(),
+          type: 'text',
+          x: Math.round(x),
+          y: Math.round(y),
+          w: 220,
+          content: ''
+        };
+        state.pages[idx].objects.push(newObj);
+        activeSide = side;
+        saveState();
+        renderSide(side);
+        const items = layer.querySelectorAll('.obj-item');
+        const lastItem = items[items.length - 1];
+        if (lastItem) {
+          selectObject(lastItem);
+          const ed = lastItem.querySelector('.obj-text-content');
+          if (ed) ed.focus();
+        }
+      });
+    });
+
+    // Init
+    (async () => {
+      await loadState();
+      renderCover();
+    })();
+    setupCanvasDrawing(document.getElementById('leftCanvas'), 'left');
+    setupCanvasDrawing(document.getElementById('rightCanvas'), 'right');
+    window.addEventListener('resize', () => {
+      if (document.getElementById('bookSpread').classList.contains('open')) {
+        renderSpread();
+      }
+    });
+  </script>
+</body>
+</html>
