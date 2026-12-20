@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shadowing & Reading Pacer — English Class</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-soft: #f0ece3;
+      --text: #1c1917;
+      --text-muted: #57534e;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --highlight: #fef08a;
+      --border: #e5e0d5;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HEADER */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover, select:hover { background: var(--surface-soft); }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: #0d625c; }
+    button.active {
+      background: #1c1917;
+      color: #fff;
+      border-color: #1c1917;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* MAIN */
+    main {
+      flex: 1;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 16px 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* INFO BAR */
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .level-pill {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* READING CARD */
+    .reader-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 36px;
+      box-shadow: 0 10px 30px rgba(28, 25, 23, 0.06);
+      font-family: 'Lora', Georgia, serif;
+      font-size: 24px;
+      line-height: 1.75;
+      min-height: 260px;
+    }
+    @media (max-width: 640px) {
+      .reader-card { padding: 22px 18px; font-size: 19px; line-height: 1.65; }
+    }
+
+    .sentence {
+      display: inline;
+      padding: 3px 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.2s ease, opacity 0.2s ease, color 0.2s ease;
+      color: #57534e;
+    }
+    .sentence:hover {
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .sentence.active {
+      background: var(--highlight);
+      color: #1c1917;
+      box-shadow: 0 2px 0 rgba(202, 138, 4, 0.35);
+    }
+    .sentence.dim {
+      opacity: 0.32;
+    }
+
+    /* PROGRESS BAR */
+    .progress-wrap {
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* CONTROLS PANEL */
+    .controls-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      z-index: 30;
+    }
+    .controls-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .speed-group {
+      display: flex;
+      background: var(--surface-soft);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+    .speed-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+    .speed-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* CUSTOM TEXT MODAL */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 22px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 17px; }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: vertical;
+      margin-bottom: 12px;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* TOGGLE */
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .toggle-label input { accent-color: var(--accent); width: 15px; height: 15px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      🎧 Shadowing & Reading Pacer
+      <span class="brand-badge">Adult ESL</span>
+    </div>
+
+    <div class="header-actions">
+      <select id="presetSelect" title="Pilih Skenario Bacaan">
+        <option value="meeting">1. Business Meeting Opening</option>
+        <option value="interview">2. Job Interview Answer</option>
+        <option value="smalltalk">3. Networking Small Talk</option>
+        <option value="complaint">4. Handling a Client Issue</option>
+      </select>
+      <button id="btnCustomText">✏️ Teks Sendiri</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="meta-bar">
+      <div>
+        <span class="level-pill" id="levelPill">Level: B1–B2 • Professional</span>
+        <span style="margin-left:8px;" id="sentenceCounter">Kalimat 1 / 5</span>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+        <label class="toggle-label" title="Redupkan kalimat lain agar peserta fokus pada kalimat aktif">
+          <input type="checkbox" id="focusToggle" checked /> Focus Mode
+        </label>
+        <label class="toggle-label" title="Berikan jeda otomatis setelah setiap kalimat untuk peserta menirukan">
+          <input type="checkbox" id="shadowPauseToggle" /> Jeda Shadowing
+        </label>
+        <select id="shadowPauseSelect" title="Durasi jeda untuk menirukan" style="padding:5px 8px;font-size:12px;">
+          <option value="auto">Otomatis (sesuai panjang)</option>
+          <option value="3">3 detik</option>
+          <option value="5" selected>5 detik</option>
+          <option value="7">7 detik</option>
+          <option value="10">10 detik</option>
+        </select>
+        <select id="voiceSelect" title="Pilih Suara / Aksen" style="padding:5px 8px;font-size:12px;">
+          <option value="">Suara Default (EN)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="reader-card" id="readerCard" aria-live="polite"></div>
+
+    <div class="status-note" id="statusNote">
+      Tip: Klik kalimat mana saja untuk langsung mulai dari sana. Gunakan <strong>Jeda Shadowing</strong> agar siswa punya waktu menirukan setelah setiap kalimat.
+    </div>
+  </main>
+
+  <div class="controls-panel">
+    <div class="controls-inner">
+      <div class="ctrl-group">
+        <button id="btnPrev" title="Kalimat Sebelumnya">⏮️</button>
+        <button class="primary" id="btnPlayPause" style="min-width:110px;">▶ Mulai</button>
+        <button id="btnStop" title="Stop & Ulang">⏹️ Stop</button>
+        <button id="btnNext" title="Kalimat Berikutnya">⏭️</button>
+      </div>
+
+      <div class="ctrl-group">
+        <span style="font-size:12px;font-weight:600;color:var(--text-muted);">Kecepatan:</span>
+        <div class="speed-group">
+          <button class="speed-btn" data-rate="0.75">0.75x</button>
+          <button class="speed-btn active" data-rate="0.95">Normal</button>
+          <button class="speed-btn" data-rate="1.15">1.15x</button>
+          <button class="speed-btn" data-rate="1.3">1.3x</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <button id="btnAudioMode" class="active" title="Gunakan audio suara Web Speech API">🔊 Audio ON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CUSTOM TEXT -->
+  <div class="modal-backdrop" id="customModal">
+    <div class="modal">
+      <h3>Masukkan Teks / Dialog Sendiri</h3>
+      <p>Tempel paragraf atau dialog bahasa Inggris. Sistem akan otomatis memisahkan setiap kalimat berdasarkan titik, tanda tanya, atau tanda seru.</p>
+      <textarea id="customTextarea" placeholder="Contoh: Good morning, everyone. Thanks for joining today's call. Let's quickly review the timeline before we move to the next item."></textarea>
+      <div class="modal-footer">
+        <button id="btnCancelCustom">Batal</button>
+        <button class="primary" id="btnApplyCustom">Terapkan Teks</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = {
+      meeting: {
+        level: 'Level: B1–B2 • Business Meeting',
+        text: "Good morning, everyone, and thank you for joining today's call on time. Before we dive into the quarterly numbers, I'd like to do a quick check-in. First, we'll review the progress on the client onboarding project. Then, Maya will share a few updates regarding the timeline. Please feel free to jump in if you have any questions along the way."
+      },
+      interview: {
+        level: 'Level: B2 • Job Interview',
+        text: "In my previous role, I led a small cross-functional team working under tight deadlines. One of the biggest challenges was aligning everyone's priorities during a major product launch. To solve this, I introduced a brief daily stand-up meeting and a shared tracking board. As a result, we delivered the project two days ahead of schedule and improved team communication."
+      },
+      smalltalk: {
+        level: 'Level: A2–B1 • Networking',
+        text: "Hi, I don't think we've met yet—I'm Daniel from the operations team. How are you finding the conference so far? I really enjoyed the morning session on remote collaboration. By the way, what kind of projects are you currently focusing on? It's great to connect with you today."
+      },
+      complaint: {
+        level: 'Level: B2 • Client Communication',
+        text: "Thank you for bringing this issue to our attention right away. I completely understand how frustrating it is to experience a delay before your launch. Our technical team is already investigating the root cause as a top priority. I will personally send you a status update within the next two hours. Thank you for your patience while we get this resolved."
+      }
+    };
+
+    let sentences = [];
+    let currentIndex = 0;
+    let isPlaying = false;
+    let rate = 0.95;
+    let audioEnabled = true;
+    let pauseTimer = null;
+    let countdownInterval = null;
+    let voices = [];
+
+    const readerCard = document.getElementById('readerCard');
+    const progressBar = document.getElementById('progressBar');
+    const sentenceCounter = document.getElementById('sentenceCounter');
+    const statusNote = document.getElementById('statusNote');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const focusToggle = document.getElementById('focusToggle');
+    const shadowPauseToggle = document.getElementById('shadowPauseToggle');
+    const shadowPauseSelect = document.getElementById('shadowPauseSelect');
+    const voiceSelect = document.getElementById('voiceSelect');
+
+    function splitIntoSentences(text) {
+      return text
+        .replace(/\s+/g, ' ')
+        .trim()
+        .match(/[^.!?]+[.!?]+|[^.!?]+$/g)
+        ?.map(s => s.trim())
+        .filter(Boolean) || [];
+    }
+
+    function loadVoices() {
+      if (!('speechSynthesis' in window)) return;
+      const all = speechSynthesis.getVoices();
+      voices = all.filter(v => v.lang.toLowerCase().startsWith('en'));
+      voiceSelect.innerHTML = '<option value="">Suara Default (EN)</option>';
+      voices.forEach((v, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+    }
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function renderText() {
+      readerCard.innerHTML = '';
+      sentences.forEach((s, i) => {
+        const span = document.createElement('span');
+        span.className = 'sentence';
+        span.textContent = s + ' ';
+        span.dataset.index = i;
+        span.addEventListener('click', () => {
+          stopPlayback(false);
+          currentIndex = i;
+          updateHighlight();
+          if (isPlaying) playCurrent();
+        });
+        readerCard.appendChild(span);
+      });
+      updateHighlight();
+    }
+
+    function updateHighlight() {
+      const spans = readerCard.querySelectorAll('.sentence');
+      const focus = focusToggle.checked;
+      spans.forEach((sp, i) => {
+        sp.classList.toggle('active', i === currentIndex);
+        sp.classList.toggle('dim', focus && i !== currentIndex);
+      });
+      sentenceCounter.textContent = `Kalimat ${sentences.length ? currentIndex + 1 : 0} / ${sentences.length}`;
+      const pct = sentences.length ? ((currentIndex + 1) / sentences.length) * 100 : 0;
+      progressBar.style.width = `${pct}%`;
+    }
+
+    function clearTimers() {
+      clearTimeout(pauseTimer);
+      pauseTimer = null;
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+    }
+
+    function stopPlayback(resetIndex = true) {
+      isPlaying = false;
+      clearTimers();
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      if (resetIndex) currentIndex = 0;
+      btnPlayPause.textContent = '▶ Mulai';
+      updateHighlight();
+    }
+
+    function scheduleNext() {
+      if (!isPlaying) return;
+      if (currentIndex + 1 >= sentences.length) {
+        isPlaying = false;
+        btnPlayPause.textContent = '▶ Ulangi';
+        statusNote.textContent = 'Selesai! Klik "Ulangi" atau pilih skenario lain untuk latihan berikutnya.';
+        return;
+      }
+      let shadowDelay = 350;
+      if (shadowPauseToggle.checked) {
+        const mode = shadowPauseSelect.value;
+        if (mode === 'auto') {
+          const words = (sentences[currentIndex] || '').split(/\s+/).filter(Boolean).length;
+          // Beri ~0.65 detik per kata (minimal 4 detik) agar cukup untuk menirukan
+          shadowDelay = Math.max(4000, Math.round((words / (1.8 * rate)) * 1000) + 1200);
+        } else {
+          shadowDelay = Number(mode) * 1000;
+        }
+        let remaining = Math.ceil(shadowDelay / 1000);
+        statusNote.textContent = `🗣️ Giliran peserta menirukan kalimat ini... (${remaining} dtk)`;
+        countdownInterval = setInterval(() => {
+          remaining--;
+          if (remaining > 0 && isPlaying) {
+            statusNote.textContent = `🗣️ Giliran peserta menirukan kalimat ini... (${remaining} dtk)`;
+          } else {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+          }
+        }, 1000);
+      }
+      pauseTimer = setTimeout(() => {
+        if (!isPlaying) return;
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        currentIndex++;
+        updateHighlight();
+        playCurrent();
+      }, shadowDelay);
+    }
+
+    function playCurrent() {
+      if (!isPlaying || !sentences[currentIndex]) return;
+      statusNote.textContent = `Sedang membaca kalimat ${currentIndex + 1} dari ${sentences.length}...`;
+
+      if (audioEnabled && 'speechSynthesis' in window) {
+        speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(sentences[currentIndex]);
+        utter.lang = 'en-US';
+        utter.rate = rate;
+        const selectedVoice = voiceSelect.value !== '' ? voices[Number(voiceSelect.value)] : null;
+        if (selectedVoice) utter.voice = selectedVoice;
+        utter.onend = () => {
+          if (isPlaying) scheduleNext();
+        };
+        utter.onerror = () => {
+          if (isPlaying) scheduleNext();
+        };
+        speechSynthesis.speak(utter);
+      } else {
+        // Silent visual pacer berdasarkan jumlah kata dan kecepatan
+        const words = sentences[currentIndex].split(/\s+/).length;
+        const ms = Math.max(1200, Math.round((words / (2.5 * rate)) * 1000));
+        pauseTimer = setTimeout(() => {
+          if (isPlaying) scheduleNext();
+        }, ms);
+      }
+    }
+
+    // Event Listeners
+    btnPlayPause.addEventListener('click', () => {
+      if (isPlaying) {
+        isPlaying = false;
+        clearTimers();
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        btnPlayPause.textContent = '▶ Lanjut';
+        statusNote.textContent = 'Dijeda. Klik "Lanjut" untuk meneruskan.';
+      } else {
+        if (currentIndex >= sentences.length - 1 && btnPlayPause.textContent.includes('Ulangi')) {
+          currentIndex = 0;
+          updateHighlight();
+        }
+        isPlaying = true;
+        btnPlayPause.textContent = '⏸ Jeda';
+        playCurrent();
+      }
+    });
+
+    document.getElementById('btnStop').addEventListener('click', () => {
+      stopPlayback(true);
+      statusNote.textContent = 'Dihentikan. Siap mulai dari kalimat pertama.';
+    });
+
+    document.getElementById('btnPrev').addEventListener('click', () => {
+      const wasPlaying = isPlaying;
+      stopPlayback(false);
+      currentIndex = Math.max(0, currentIndex - 1);
+      updateHighlight();
+      if (wasPlaying) {
+        isPlaying = true;
+        btnPlayPause.textContent = '⏸ Jeda';
+        playCurrent();
+      }
+    });
+
+    document.getElementById('btnNext').addEventListener('click', () => {
+      const wasPlaying = isPlaying;
+      stopPlayback(false);
+      currentIndex = Math.min(sentences.length - 1, currentIndex + 1);
+      updateHighlight();
+      if (wasPlaying) {
+        isPlaying = true;
+        btnPlayPause.textContent = '⏸ Jeda';
+        playCurrent();
+      }
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        rate = Number(btn.dataset.rate);
+        if (isPlaying) {
+          clearTimers();
+          if ('speechSynthesis' in window) speechSynthesis.cancel();
+          playCurrent();
+        }
+      });
+    });
+
+    document.getElementById('btnAudioMode').addEventListener('click', e => {
+      audioEnabled = !audioEnabled;
+      e.target.classList.toggle('active', audioEnabled);
+      e.target.textContent = audioEnabled ? '🔊 Audio ON' : '🔇 Visual Only';
+      if (!audioEnabled && 'speechSynthesis' in window) speechSynthesis.cancel();
+    });
+
+    focusToggle.addEventListener('change', updateHighlight);
+
+    document.getElementById('presetSelect').addEventListener('change', e => {
+      const p = PRESETS[e.target.value];
+      if (!p) return;
+      stopPlayback(true);
+      document.getElementById('levelPill').textContent = p.level;
+      sentences = splitIntoSentences(p.text);
+      renderText();
+    });
+
+    // Custom Text Modal
+    const modal = document.getElementById('customModal');
+    document.getElementById('btnCustomText').addEventListener('click', () => {
+      document.getElementById('customTextarea').value = sentences.join(' ');
+      modal.classList.add('show');
+    });
+    document.getElementById('btnCancelCustom').addEventListener('click', () => {
+      modal.classList.remove('show');
+    });
+    document.getElementById('btnApplyCustom').addEventListener('click', () => {
+      const raw = document.getElementById('customTextarea').value.trim();
+      const parsed = splitIntoSentences(raw);
+      if (!parsed.length) return;
+      stopPlayback(true);
+      sentences = parsed;
+      document.getElementById('levelPill').textContent = 'Custom Text';
+      renderText();
+      modal.classList.remove('show');
+      statusNote.textContent = 'Teks kustom berhasil dimuat!';
+    });
+
+    // Init
+    sentences = splitIntoSentences(PRESETS.meeting.text);
+    renderText();
+  </script>
+</body>
+</html>
