@@ -127,13 +127,9 @@
       background: rgba(255, 255, 255, 0.24);
     }
 
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-hover);
+    .btn-light:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
     }
 
     .btn-outline {
@@ -187,12 +183,6 @@
       display: flex;
     }
 
-    .status-banner.info {
-      background: var(--primary-soft);
-      color: #1e3a8a;
-      border-color: #bfdbfe;
-    }
-
     .status-banner.warning {
       background: var(--warning-soft);
       color: #92400e;
@@ -243,7 +233,7 @@
       margin-top: 4px;
     }
 
-    /* Toolbar */
+    /* Toolbar & Card */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -409,10 +399,40 @@
       color: var(--text-muted);
     }
 
-    /* Loading Spinner */
+    /* Loading State */
+    .loading-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 52px 20px;
+      color: var(--text-muted);
+    }
+
+    .loading-ring {
+      width: 38px;
+      height: 38px;
+      border: 3.5px solid #e2e8f0;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    .loading-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .loading-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
     .spinner {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       border: 2px solid rgba(255, 255, 255, 0.35);
       border-top-color: #fff;
       border-radius: 50%;
@@ -420,7 +440,9 @@
       display: none;
     }
 
-    .loading .spinner { display: inline-block; }
+    .loading .spinner {
+      display: inline-block;
+    }
 
     @keyframes spin {
       to { transform: rotate(360deg); }
@@ -565,13 +587,6 @@
       border-color: var(--border);
     }
 
-    .footer {
-      text-align: center;
-      font-size: 12.5px;
-      color: var(--text-muted);
-      margin-top: 24px;
-    }
-
     @media (max-width: 640px) {
       .topbar { padding: 16px; }
       .container { padding: 0 14px; }
@@ -584,7 +599,13 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon"><img src="https://drive.google.com/thumbnail?id=1xp4tsE6RhaxXFSC7XQN45_3TOdUsUe5j&sz=w200" onerror="this.onerror=null;this.src='https://drive.google.com/uc?export=view&id=1xp4tsE6RhaxXFSC7XQN45_3TOdUsUe5j';" alt="Logo BBC" /></div>
+        <div class="brand-icon">
+          <img
+            src="https://drive.google.com/thumbnail?id=1xp4tsE6RhaxXFSC7XQN45_3TOdUsUe5j&sz=w200"
+            onerror="this.onerror=null;this.src='https://drive.google.com/uc?export=view&id=1xp4tsE6RhaxXFSC7XQN45_3TOdUsUe5j';"
+            alt="Logo BBC"
+          />
+        </div>
         <div>
           <h1>Database Placement Test BBC</h1>
           <p>Sheet: <strong>Hasil Tes</strong></p>
@@ -593,7 +614,7 @@
       <div class="topbar-actions">
         <button id="btnRefresh" class="btn btn-light" onclick="fetchSheetData()">
           <span class="spinner" id="spinner"></span>
-          <span>Muat Ulang Data</span>
+          <span id="btnRefreshText">Muat Ulang Data</span>
         </button>
         <button class="btn btn-light" onclick="exportCSV()">Ekspor CSV</button>
         <a class="btn btn-light" href="https://docs.google.com/spreadsheets/d/1iB5rZX5JQ8ETYmIDC8gaedg4GRDtcPD2zG63S6JqxOU/edit" target="_blank" rel="noopener">
@@ -643,7 +664,7 @@
             <option value="">Semua Level</option>
           </select>
         </div>
-        <div class="meta-info" id="lastUpdated">Belum dimuat</div>
+        <div class="meta-info" id="lastUpdated">Memuat data...</div>
       </div>
 
       <div class="table-wrap">
@@ -662,14 +683,18 @@
           </thead>
           <tbody id="tableBody">
             <tr>
-              <td colspan="8" class="empty-state">Memuat data dari Google Sheets...</td>
+              <td colspan="8">
+                <div class="loading-state">
+                  <div class="loading-ring"></div>
+                  <div class="loading-title">Memuat data dari Google Sheets...</div>
+                  <div class="loading-sub">Mohon tunggu sebentar</div>
+                </div>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
-
-
   </main>
 
   <!-- Modal Detail -->
@@ -692,50 +717,6 @@
     let filteredData = [];
     let sortState = { col: 0, asc: false };
 
-    // Data contoh dari tangkapan layar (digunakan hanya sebagai pratinjau jika Sheet belum publik)
-    const SAMPLE_DATA = [
-      [
-        "11/26/2026 12:12:28",
-        "Irfan",
-        "21",
-        "08xxx",
-        "9",
-        "Elementary (A1)",
-        "I dont know",
-        "1:b(X), 2:c(X), 3:c(X), 4:c(✓), 5:b(✓), 6:b(X), 7:c(✓), 8:d(X), 9:b(✓)"
-      ],
-      [
-        "11/26/2026 15:22:44",
-        "rika",
-        "21",
-        "085782459028",
-        "7",
-        "Starter / Beginner",
-        "because english",
-        "1:a(X), 2:c(X), 3:b(X), 4:c(✓), 5:a(X), 6:b(X), 7:c(✓), 8:c(X), 9:b(✓)"
-      ],
-      [
-        "12/1/2026 10:42:16",
-        "SYIFA RAMADA",
-        "20",
-        "085775171181",
-        "10",
-        "Elementary (A1)",
-        "I want to improve",
-        "1:c(✓), 2:a(X), 3:a(✓), 4:a(X), 5:d(X), 6:a(X), 7:c(✓), 8:b(✓), 9:a(X)"
-      ],
-      [
-        "12/21/2026 9:07:21",
-        "Gaby ahmad",
-        "28",
-        "08971442738",
-        "18",
-        "Pre-Intermediate",
-        "Iam a film writer and director who want to improve the relationship with foreign investors and make film together with them, in my daily life i usually just working my project and in free time",
-        "1:c(✓), 2:b(✓), 3:c(X), 4:d(X), 5:c(X), 6:c(✓), 7:c(✓), 8:b(✓), 9:b(✓)"
-      ]
-    ];
-
     function showBanner(type, html) {
       const el = document.getElementById("statusBanner");
       el.className = `status-banner show ${type}`;
@@ -746,7 +727,21 @@
       document.getElementById("statusBanner").className = "status-banner";
     }
 
-    // RFC-4180 CSV parser
+    function setTableLoading() {
+      document.getElementById("tableBody").innerHTML = `
+        <tr>
+          <td colspan="8">
+            <div class="loading-state">
+              <div class="loading-ring"></div>
+              <div class="loading-title">Memuat data dari Google Sheets...</div>
+              <div class="loading-sub">Mengambil data terbaru dari sheet "${escapeHtml(SHEET_NAME)}"</div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    // RFC-4180 CSV parser (properly escaped newlines)
     function parseCSV(text) {
       const rows = [];
       let row = [];
@@ -772,18 +767,13 @@
           } else if (ch === ",") {
             row.push(cell.trim());
             cell = "";
-          } else if (ch === "
-" || (ch === "
-" && next === "
-")) {
+          } else if (ch === "\n" || (ch === "\r" && next === "\n")) {
             row.push(cell.trim());
             if (row.some(c => c !== "")) rows.push(row);
             row = [];
             cell = "";
-            if (ch === "
-") i++;
-          } else if (ch === "
-") {
+            if (ch === "\r") i++;
+          } else if (ch === "\r") {
             row.push(cell.trim());
             if (row.some(c => c !== "")) rows.push(row);
             row = [];
@@ -793,6 +783,7 @@
           }
         }
       }
+
       if (cell.length > 0 || row.length > 0) {
         row.push(cell.trim());
         if (row.some(c => c !== "")) rows.push(row);
@@ -802,18 +793,21 @@
 
     async function fetchSheetData() {
       const btn = document.getElementById("btnRefresh");
+      const btnText = document.getElementById("btnRefreshText");
       btn.classList.add("loading");
       btn.disabled = true;
+      btnText.textContent = "Memuat...";
+      document.getElementById("lastUpdated").textContent = "Menghubungkan ke Google Sheets...";
       hideBanner();
+      setTableLoading();
 
       try {
-        const response = await fetch(CSV_URL, { cache: "no-store" });
+        const response = await fetch(`${CSV_URL}&t=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const csvText = await response.text();
 
-        // Jika Google mengembalikan halaman login HTML bukan CSV
         if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
-          throw new Error("Akses ditolak (Spreadsheet belum disetel ke publik / Anyone with the link can view).");
+          throw new Error("Akses spreadsheet ditolak. Pastikan akses disetel ke Anyone with the link (Viewer).");
         }
 
         const rows = parseCSV(csvText);
@@ -838,20 +832,22 @@
         document.getElementById("lastUpdated").textContent =
           `Diperbarui: ${now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
       } catch (err) {
-        console.warn("Gagal memuat live spreadsheet:", err);
+        console.error("Gagal memuat live spreadsheet:", err);
         showBanner(
-          "warning",
-          `<div><strong>Tidak dapat memuat data langsung dari Google Sheets.</strong><br>
-          Pastikan pengaturan <em>Share &rarr; General access</em> pada spreadsheet diubah menjadi <strong>Anyone with the link (Viewer)</strong>.
-          Saat ini menampilkan <strong>data pratinjau</strong> dari tangkapan layar.</div>`
+          "error",
+          `<div><strong>Gagal memuat data dari Google Sheets.</strong><br>
+          Detail: ${escapeHtml(err.message || "Terjadi kesalahan jaringan atau izin akses.")}</div>`
         );
-        rawData = SAMPLE_DATA.slice();
-        populateLevelFilter();
-        applyFilters();
-        document.getElementById("lastUpdated").textContent = "Mode pratinjau (offline)";
+        document.getElementById("tableBody").innerHTML = `
+          <tr>
+            <td colspan="8" class="empty-state">Tidak dapat mengambil data. Silakan klik <strong>Muat Ulang Data</strong>.</td>
+          </tr>
+        `;
+        document.getElementById("lastUpdated").textContent = "Gagal memuat data";
       } finally {
         btn.classList.remove("loading");
         btn.disabled = false;
+        btnText.textContent = "Muat Ulang Data";
       }
     }
 
@@ -1066,8 +1062,7 @@
       const csvRows = [headers, ...filteredData].map(r =>
         r.map(val => `"${String(val || "").replace(/"/g, '""')}"`).join(",")
       );
-      const blob = new Blob([csvRows.join("
-")], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
